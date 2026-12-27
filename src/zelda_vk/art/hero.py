@@ -1,155 +1,206 @@
 from __future__ import annotations
 
-from math import sin
+from math import atan2, degrees, hypot
 
 import skia
 
 from .ink import (
-    Shape, blob, box, cel, cel_round, curve, flat, line, oval, poly, white)
+    Form, Points, Shape, Tone, blob, both, box, curves, cut, flat, glow,
+    grown, line, moved, oval, union, white)
 from .weapons import WeaponArt
 
-SKIN: tuple[int, int] = (0xFFFFDDB8, 0xFFE9B189)
-HAIR: tuple[int, int] = (0xFFD46C3C, 0xFF9E4529)
-TUNIC: tuple[int, int] = (0xFF4F83EA, 0xFF2F58BA)
-SCARF: tuple[int, int] = (0xFFFFA03F, 0xFFE0652A)
-LEATHER: tuple[int, int] = (0xFF91603C, 0xFF603C25)
-STEEL: tuple[int, int] = (0xFFE6EDF2, 0xFFA9B8C5)
-WOOD: tuple[int, int] = (0xFFB9824D, 0xFF825630)
-CLOTH: int = 0xFFF3E8CB
-BELT: int = 0xFF4E3626
-GOLD: int = 0xFFF6C660
-DARK: int = 0xFF1E1B2E
+ROBE: Tone = (0xFF7FADF7, 0xFF4676DE, 0xFF2E50B0, 0xFF1B2D75)
+TRIM: Tone = (0xFFFFEBAE, 0xFFF5C257, 0xFFCE8C2C, 0xFF7A4A13)
+SKIN: Tone = (0xFFFFECD8, 0xFFFDD6B2, 0xFFEBAF89, 0xFF9C5E40)
+HAIR: Tone = (0xFFF3A15E, 0xFFD06A33, 0xFF9E4521, 0xFF5E2613)
+SASH: Tone = (0xFFFFA869, 0xFFEE6C33, 0xFFBE4720, 0xFF702612)
+BOOT: Tone = (0xFFBB8656, 0xFF8F5F3B, 0xFF653D23, 0xFF3A2113)
+DEEP: int = 0xFF172252
+EYE: int = 0xFF2A1D38
+IRIS: int = 0xFF4F86E0
 
 # The way the weapon points for each facing, in degrees from straight up,
 # and where the hand that holds it is.
 AIM: dict[str, float] = {"up": 0.0, "right": 90.0, "down": 180.0, "left": 270.0}
 HAND: dict[str, tuple[float, float]] = {
-    "up": (-9.0, -2.0), "down": (-10.0, 12.0), "left": (-12.0, 7.0),
-    "right": (12.0, 7.0)}
+    "up": (13.0, -10.0), "down": (-12.6, 9.0), "left": (-11.5, 3.0),
+    "right": (11.5, 3.0)}
 # How far a swung weapon turns to each side, and a pushed one goes.
 SWING: float = 75.0
 PUSH: float = 12.0
+# How long an arm is, from the shoulder to the hand.
+ARM: float = 12.9
+
+# The robe from the front, below its hood: narrow at the shoulders, wide
+# at the hem, which waves.
+BODY: Points = (
+    (-8.0, -9.0), (-10.6, -4.0), (-11.6, 4.0), (-12.6, 12.0), (-14.2, 21.0),
+    (-9.5, 22.6), (-4.6, 21.4), (0.0, 22.8), (4.6, 21.4), (9.5, 22.6),
+    (14.2, 21.0), (12.6, 12.0), (11.6, 4.0), (10.6, -4.0), (8.0, -9.0))
+# Its hood, up, with the point of it standing at the top.
+HOOD: Points = (
+    (-6.5, -31.0), (-11.3, -25.6), (-12.9, -18.0), (-12.2, -11.0),
+    (-9.0, -6.4), (0.0, -4.4), (9.0, -6.4), (12.2, -11.0), (12.9, -18.0),
+    (11.3, -25.6), (6.5, -31.0), (2.8, -34.6), (-0.6, -32.8))
+# The same from behind, where the point leans the other way.
+BACK_HOOD: Points = tuple((-x, y) for x, y in HOOD)
+# What the hood leaves open, and the face in it.
+OPENING: Points = (
+    (0.0, -27.4), (-6.4, -25.2), (-9.4, -19.5), (-8.8, -13.2), (-4.8, -8.6),
+    (0.0, -6.0), (4.8, -8.6), (8.8, -13.2), (9.4, -19.5), (6.4, -25.2))
+FACE: Points = (
+    (0.0, -25.0), (-7.4, -21.6), (-8.6, -15.0), (-6.0, -10.0), (0.0, -8.2),
+    (6.0, -10.0), (8.6, -15.0), (7.4, -21.6))
+FRINGE: Points = (
+    (-9.6, -18.4), (-8.8, -22.8), (-5.6, -26.0), (0.0, -27.4), (5.6, -26.0),
+    (8.8, -22.8), (9.6, -18.4), (5.2, -21.8), (3.0, -18.2), (0.2, -22.4),
+    (-2.6, -18.4), (-4.8, -21.8))
+SLEEVE: Points = (
+    (0.0, -2.8), (-2.9, -1.2), (-3.6, 4.5), (-5.4, 10.6), (0.0, 12.2),
+    (5.4, 10.6), (3.6, 4.5), (2.9, -1.2))
+BELT: Points = (
+    (-15.0, 5.4), (0.0, 7.0), (15.0, 5.4), (15.0, 9.2), (0.0, 10.8),
+    (-15.0, 9.2))
+TAIL: Points = ((-1.3, 0.0), (1.3, 0.0), (2.7, 9.6), (0.5, 8.0), (-1.7, 10.2))
+
+# All of it from the side, looking left.
+SIDE_BODY: Points = (
+    (-5.6, -9.0), (-7.6, -3.0), (-8.6, 6.0), (-11.0, 21.0), (-5.4, 22.5),
+    (0.4, 21.6), (6.2, 22.7), (12.8, 21.4), (9.8, 6.0), (8.0, -3.0),
+    (5.8, -9.0))
+SIDE_HOOD: Points = (
+    (-8.8, -29.8), (-5.4, -24.2), (-3.6, -17.6), (-4.8, -11.6), (-8.4, -7.0),
+    (0.0, -4.6), (7.6, -6.6), (12.0, -12.0), (13.4, -19.5), (13.2, -25.6),
+    (11.4, -30.2), (12.2, -35.0), (7.0, -33.0), (1.0, -33.6), (-4.4, -32.6))
+SIDE_FACE: Points = (
+    (-3.0, -26.5), (-9.2, -24.8), (-11.4, -20.0), (-11.9, -16.6),
+    (-13.5, -14.4), (-12.0, -12.8), (-11.8, -10.8), (-10.2, -8.6),
+    (-6.0, -7.6), (-2.0, -10.0), (-1.0, -18.0))
+SIDE_FRINGE: Points = (
+    (-3.0, -28.0), (-9.6, -26.6), (-12.4, -22.6), (-12.8, -18.6),
+    (-10.6, -20.6), (-9.8, -16.8), (-7.6, -20.2), (-5.6, -16.2),
+    (-3.6, -19.5), (-2.0, -22.0))
+SIDE_BOOT: Points = (
+    (-5.4, 1.0), (-3.4, -2.2), (0.8, -3.0), (3.4, -1.4), (3.6, 2.0),
+    (-1.0, 2.9), (-5.0, 2.6))
 
 
 def _ease(t: float) -> float:
     return 1.0 - (1.0 - t) * (1.0 - t)
 
 
-def _tunic(top: float, hem: float) -> skia.Path:
-    # Narrow at the shoulders, `top` each way, and wide at the hem.
-    path = skia.Path()
-    path.moveTo(-top + 3.0, -4.0)
-    path.lineTo(top - 3.0, -4.0)
-    path.quadTo(top, -4.0, top + 0.4, 0.0)
-    path.lineTo(hem, 14.5)
-    path.quadTo(hem + 0.3, 18.0, hem - 3.0, 18.0)
-    path.lineTo(-hem + 3.0, 18.0)
-    path.quadTo(-hem - 0.3, 18.0, -hem, 14.5)
-    path.lineTo(-top - 0.4, 0.0)
-    path.quadTo(-top, -4.0, -top + 3.0, -4.0)
-    path.close()
-    return path
-
-
-def _hair(left: float, sweep_from: float, sweep: float,
-          fringe: list[tuple[float, float]]) -> skia.Path:
-    # Over the top of the head, then back along `fringe`.
-    path = skia.Path()
-    path.arcTo(
-        skia.Rect.MakeXYWH(left, -29.6, 28.0, 28.0), sweep_from, sweep, True)
-    for point in fringe:
-        path.lineTo(*point)
-    path.close()
-    return path
-
-
 class HeroArt:
     # The hero, drawn around the middle of the square he stands on, which
-    # is 64 units across: a wanderer in a blue tunic with a long scarf, a
-    # round shield and whatever weapon he holds. `SPAN` is how far a weapon
-    # reaches from the middle.
+    # is 64 units across: a boy in one long blue robe, its hood up over
+    # his head, a sash around it, and whatever weapon he holds. `SPAN` is
+    # how far a weapon reaches from the middle.
     SPAN: float = 104.0
 
     def __init__(self, weapons: tuple[WeaponArt, ...]) -> None:
         self.weapons: tuple[WeaponArt, ...] = weapons
-        edge = line()
-        thin = line(1.4)
-        skin = cel_round(SKIN[0], SKIN[1], (-3.0, -18.0), 16.0, 0.78)
-        hair = cel_round(HAIR[0], HAIR[1], (-4.0, -22.0), 15.0, 0.62)
-        tunic = cel(TUNIC[0], TUNIC[1], (-9.0, -4.0), (9.0, 18.0), 0.52)
-        leather = cel(LEATHER[0], LEATHER[1], (0.0, -3.0), (0.0, 3.0), 0.45)
-        scarf = cel(SCARF[0], SCARF[1], (0.0, -3.0), (0.0, 3.0), 0.5)
-
         self.flash: skia.Paint = white()
         self.trail: skia.Paint = line(9.0, 0x90FFFFFF)
         self.trail.setStrokeCap(skia.Paint.kButt_Cap)
         self.trail_core: skia.Paint = line(3.0, 0xE0FFFFFF)
         self.trail_core.setStrokeCap(skia.Paint.kButt_Cap)
         self.arc: skia.Rect = skia.Rect.MakeLTRB(-1, -1, 1, 1)
+        self.ground: skia.Paint = glow(0x70101828, 15.0)
+        self.spark: skia.Paint = glow(0xFFFFF2B8, 1.0)
+        cast = flat(0x5A16215A)
+        fold = line(0.8, ROBE[2])
 
-        self.shadow: Shape = Shape(oval(0, 27.5, 14, 4.2), flat(0x40101828))
-        self.leg: Shape = Shape(box(-2.7, 0, 5.4, 8, 2), flat(CLOTH), edge)
-        self.boot: Shape = Shape(oval(0, 0, 4.9, 3.5), leather, edge)
-        self.sleeve: Shape = Shape(
-            box(-2.9, -1, 5.8, 10, 2.9), flat(CLOTH), edge)
-        self.glove: Shape = Shape(oval(0, 0, 3.2, 3.2), leather, thin)
-        self.tail: Shape = Shape(
-            poly([(0, -2.6), (15, -4.4), (12.5, -0.4), (16, 3.8), (0, 2.6)]),
-            scarf, thin)
-        self.knot: Shape = Shape(oval(0, 0, 3.0, 2.8), flat(SCARF[1]), thin)
-        self.shield: Shape = Shape(
-            oval(0, 0, 8.6, 8.6),
-            cel_round(STEEL[0], STEEL[1], (-2.5, -2.5), 9.5, 0.66), edge)
-        self.shield_rim: Shape = Shape(
-            oval(0, 0, 6.6, 6.6), line(1.6, WOOD[1]))
-        self.shield_mark: Shape = Shape(
-            poly([(0, -4.4), (2.9, 0), (0, 4.4), (-2.9, 0)]),
-            flat(SCARF[0]), thin)
-        self.ear: Shape = Shape(oval(0, 0, 2.7, 3.0), flat(SKIN[1]), edge)
-        self.tuft: Shape = Shape(
-            poly([(-4.5, -27.5), (-1, -34), (2, -29), (6.5, -32.5),
-                  (8, -26)]), flat(HAIR[0]), edge)
-        self.eye: Shape = Shape(oval(0, 0, 1.9, 3.1), flat(DARK))
-        self.glint: Shape = Shape(oval(0.5, -1.3, 0.8, 0.9), flat(0xFFFFFFFF))
-        self.cheek: Shape = Shape(oval(0, 0, 2.3, 1.4), flat(0x66F08878))
+        # What every side of him has.
+        sleeve = blob(SLEEVE, (3, 5))
+        self.sleeve: Form = Form(sleeve, ROBE, 1.0, 1.7)
+        self.cuff: Form = Form(
+            cut(sleeve, moved(sleeve, 0.0, -2.0)), TRIM, 0.5, 0.8, 0.7)
+        self.hand: Form = Form(oval(0, 0, 2.3, 2.1), SKIN, 0.6, 0.9, 0.9)
+        self.boot: Form = Form(oval(0, 0, 4.3, 3.2), BOOT, 0.9, 1.4)
+        self.tail: Form = Form(blob(TAIL, (0, 1, 2, 3, 4)), SASH, 0.6, 1.0, 0.8)
+        self.knot: Form = Form(oval(0, 0, 2.4, 2.1), SASH, 0.6, 0.9, 0.8)
+        eye = oval(0, 0, 1.9, 2.6)
+        self.eye: Shape = Shape(eye, flat(EYE))
+        self.iris: Shape = Shape(cut(eye, moved(eye, 0.0, -1.9)), flat(IRIS))
+        self.glint: Shape = Shape(
+            oval(-0.55, -1.0, 0.8, 0.95), flat(0xFFFFFFFF))
+        self.lash: Shape = Shape(
+            curves(((-1.9, -1.5), (0.0, -2.75), (1.9, -1.5))),
+            line(0.7, EYE))
+        self.cheek: Shape = Shape(oval(0, 0, 1.8, 1.1), flat(0x60FF7868))
 
-        # Seen from the front and from the back.
-        self.tunic: Shape = Shape(_tunic(9.4, 11.8), tunic, edge)
-        self.hem: Shape = Shape(
-            poly([(-11.2, 12.6), (11.2, 12.6), (11.5, 15.0), (-11.5, 15.0)]),
-            flat(CLOTH))
-        self.belt: Shape = Shape(box(-10.6, 5.4, 21.2, 3.2, 1), flat(BELT))
-        self.buckle: Shape = Shape(
-            box(-2.2, 4.8, 4.4, 4.4, 1.2), flat(GOLD), thin)
-        self.wrap: Shape = Shape(oval(0, -3.6, 9.4, 3.6), scarf, edge)
-        self.face: Shape = Shape(oval(0, -15.6, 12.6, 12.6), skin, edge)
-        self.front_hair: Shape = Shape(_hair(-14.0, 168.0, 204.0, [
-            (12.0, -13.5), (9.0, -18.5), (5.5, -13.0), (1.0, -19.5),
-            (-4.0, -13.5), (-8.0, -18.5), (-11.0, -13.0)]), hair, edge)
-        self.back_hair: Shape = Shape(_hair(-14.0, 150.0, 240.0, [
-            (10.5, -5.5), (7.0, -2.0), (3.5, -5.5), (0.0, -1.5), (-3.5, -5.5),
-            (-7.0, -2.0), (-10.5, -5.5)]), hair, edge)
+        # Seen from the front.
+        body = blob(BODY, (4, 10))
+        hood = blob(HOOD, (11,))
+        opening = blob(OPENING, (5,))
+        belt = blob(BELT, (0, 2, 3, 5))
+        self.robe: Form = Form(union(hood, body), ROBE, 1.3, 2.8)
+        self.under: Shape = Shape(
+            cut(both(body, moved(hood, 0.6, 2.6)), hood), cast)
+        self.hem: Form = Form(
+            cut(body, moved(body, 0.0, -2.4)), TRIM, 0.5, 0.9, 0.7)
+        self.sash: Form = Form(both(body, belt), SASH, 0.7, 1.5, 0.8)
+        self.folds: Shape = Shape(curves(
+            ((-5.2, 11.6), (-6.4, 16.5), (-6.2, 20.4)),
+            ((4.6, 11.6), (5.8, 16.0), (5.6, 20.2)),
+            ((-0.4, 11.8), (-0.9, 15.0)),
+            ((-8.4, 0.0), (-7.8, 4.6)), ((8.0, 1.0), (7.5, 5.0))), fold)
+        self.edge: Form = Form(
+            both(body, box(-0.75, -5.0, 1.5, 28.0)), TRIM, 0.4, 0.5, 0.6)
+        self.rim: Form = Form(
+            cut(blob(grown(OPENING, (0.0, -17.4), 1.11), (5,)), opening),
+            TRIM, 0.4, 0.5, 0.6)
+        self.inside: Shape = Shape(opening, flat(DEEP))
+        self.face: Form = Form(
+            both(blob(FACE), opening), SKIN, 0.0, 1.4, 0.0)
+        self.fringe: Form = Form(
+            both(blob(FRINGE, (0, 6, 8, 10)), opening), HAIR, 1.0, 0.0, 0.8)
+        self.shaded: Shape = Shape(
+            cut(opening, moved(opening, 1.0, 3.2)), flat(0x4418164A))
         self.mouth: Shape = Shape(
-            curve([(-1.6, -7.2), (0, -6.4), (1.6, -7.2)]), thin)
-        self.strap: Shape = Shape(
-            poly([(-9.6, -1), (-6.6, -3.6), (10.6, 9), (10.4, 12.6)]),
-            flat(BELT))
+            curves(((-1.6, -10.5), (0.0, -9.7), (1.6, -10.5))),
+            line(0.8, SKIN[3]))
+        self.clasp: Form = Form(oval(0, -5.4, 2.0, 2.0), TRIM, 0.5, 0.7, 0.7)
+        self.gem: Shape = Shape(oval(0, -5.4, 0.9, 0.9), flat(0xFFE5484D))
+
+        # Seen from behind.
+        back = blob(BACK_HOOD, (11,))
+        self.back: Form = Form(union(back, body), ROBE, 1.3, 2.8)
+        self.back_under: Shape = Shape(
+            cut(both(body, moved(back, 0.6, 2.6)), back), cast)
+        self.back_folds: Shape = Shape(curves(
+            ((-1.6, -31.0), (0.5, -19.0), (0.0, -6.4)),
+            ((-7.6, -24.0), (-9.0, -17.0), (-8.0, -10.6)),
+            ((7.6, -24.0), (9.0, -17.0), (8.0, -10.6)),
+            ((-5.2, 11.6), (-6.4, 16.5), (-6.2, 20.4)),
+            ((4.6, 11.6), (5.8, 16.0), (5.6, 20.2)),
+            ((0.0, 11.8), (0.5, 16.0), (0.2, 20.6)),
+            ((-6.0, -1.0), (-5.2, 5.4)), ((6.0, -1.0), (5.2, 5.4))), fold)
 
         # Seen from the side, looking left.
-        self.side_tunic: Shape = Shape(_tunic(6.8, 9.2), tunic, edge)
-        self.side_hem: Shape = Shape(
-            poly([(-8.6, 12.6), (8.6, 12.6), (8.9, 15.0), (-8.9, 15.0)]),
-            flat(CLOTH))
-        self.side_belt: Shape = Shape(box(-8.0, 5.4, 16, 3.2, 1), flat(BELT))
-        self.side_wrap: Shape = Shape(oval(0, -3.6, 7.4, 3.4), scarf, edge)
-        self.nose: Shape = Shape(oval(-13.2, -12.4, 1.7, 1.5), flat(SKIN[0]), thin)
-        self.side_face: Shape = Shape(oval(-1, -15.6, 12.6, 12.6), skin, edge)
-        self.side_hair: Shape = Shape(_hair(-15.0, 205.0, 228.0, [
-            (4.5, -7.5), (6.5, -12.0), (2.5, -14.0), (0.5, -9.5),
-            (-3.5, -15.0), (-7.0, -13.0), (-9.5, -18.5), (-12.5, -15.5)]),
-            hair, edge)
+        body = blob(SIDE_BODY, (3, 7))
+        hood = blob(SIDE_HOOD, (0, 4, 11))
+        face = blob(SIDE_FACE)
+        self.side: Form = Form(union(hood, body), ROBE, 1.3, 2.8)
+        self.side_under: Shape = Shape(
+            cut(both(body, moved(hood, 0.6, 2.6)), hood), cast)
+        self.side_hem: Form = Form(
+            cut(body, moved(body, 0.0, -2.4)), TRIM, 0.5, 0.9, 0.7)
+        self.side_sash: Form = Form(both(body, belt), SASH, 0.7, 1.5, 0.8)
+        self.side_folds: Shape = Shape(curves(
+            ((-4.4, 11.6), (-5.8, 16.5), (-5.6, 20.6)),
+            ((5.0, 11.6), (7.4, 16.0), (8.0, 20.4)),
+            ((6.0, -5.0), (9.4, -9.0), (11.6, -14.0))), fold)
+        self.side_rim: Form = Form(
+            both(cut(hood, moved(hood, 1.5, 0.0)),
+                 box(-14.0, -29.9, 12.0, 23.6)), TRIM, 0.4, 0.0, 0.6)
+        self.side_face: Form = Form(face, SKIN, 0.0, 0.0, 0.9)
+        self.side_fringe: Form = Form(
+            blob(SIDE_FRINGE, (3, 5, 7)), HAIR, 1.0, 0.0, 0.8)
+        self.side_shaded: Shape = Shape(
+            cut(both(face, moved(hood, -2.6, 1.6)), hood), flat(0x4418164A))
         self.side_mouth: Shape = Shape(
-            curve([(-11.4, -7.4), (-9.8, -6.8), (-8.6, -7.4)]), thin)
+            curves(((-11.6, -10.7), (-10.1, -10.1))), line(0.8, SKIN[3]))
+        self.side_boot: Form = Form(blob(SIDE_BOOT), BOOT, 0.9, 1.3)
 
     def draw(self, canvas: skia.Canvas, facing: str, stride: float,
              strike: float, weapon: int, flash: bool) -> None:
@@ -159,27 +210,33 @@ class HeroArt:
         # held, below 0 for none. `flash` draws it all white.
         if flash:
             canvas.saveLayer(None, self.flash)
-        self.shadow.draw(canvas)
+        canvas.save()
+        canvas.translate(0.0, 27.4)
+        canvas.scale(1.0, 0.3)
+        canvas.drawCircle(0.0, 0.0, 15.0, self.ground)
+        canvas.restore()
         armed = strike >= 0.0
         if armed and facing == "up":
             self._weapon(canvas, facing, strike, weapon)
+        x, y = HAND[facing]
         canvas.save()
         if facing == "right":
             canvas.scale(-1.0, 1.0)
+            x = -x
         if facing in ("left", "right"):
-            self._side(canvas, stride, armed)
+            self._side(canvas, stride, armed, x, y)
         elif facing == "up":
-            self._back(canvas, stride, armed)
+            self._back(canvas, stride, armed, x, y)
         else:
-            self._front(canvas, stride, armed)
+            self._front(canvas, stride, armed, x, y)
         canvas.restore()
         if armed and facing != "up":
             self._weapon(canvas, facing, strike, weapon)
         if flash:
             canvas.restore()
 
-    def _put(self, canvas: skia.Canvas, shape: Shape, x: float, y: float,
-             turn: float = 0.0) -> None:
+    def _put(self, canvas: skia.Canvas, shape: Shape | Form, x: float,
+             y: float, turn: float = 0.0) -> None:
         canvas.save()
         canvas.translate(x, y)
         if turn:
@@ -188,120 +245,159 @@ class HeroArt:
         canvas.restore()
 
     def _arm(self, canvas: skia.Canvas, x: float, y: float,
-             turn: float, shield: bool = False) -> None:
+             turn: float) -> None:
+        # An arm that hangs from the shoulder at (x, y).
         canvas.save()
         canvas.translate(x, y)
         canvas.rotate(turn)
+        canvas.translate(0.0, ARM)
+        self.hand.draw(canvas)
+        canvas.translate(0.0, -ARM)
         self.sleeve.draw(canvas)
-        canvas.translate(0.0, 9.6)
-        self.glove.draw(canvas)
-        if shield:
-            canvas.rotate(-turn)
-            self._shield(canvas)
+        self.cuff.draw(canvas)
         canvas.restore()
 
-    def _shield(self, canvas: skia.Canvas) -> None:
-        self.shield.draw(canvas)
-        self.shield_rim.draw(canvas)
-        self.shield_mark.draw(canvas)
+    def _reach(self, canvas: skia.Canvas, x: float, y: float, to_x: float,
+               to_y: float) -> None:
+        # An arm from the shoulder at (x, y) out to a hand at
+        # (to_x, to_y), which is drawn with what it holds.
+        to_x -= x
+        to_y -= y
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate(degrees(atan2(-to_x, to_y)))
+        canvas.scale(1.0, hypot(to_x, to_y) / ARM)
+        self.sleeve.draw(canvas)
+        self.cuff.draw(canvas)
+        canvas.restore()
 
-    def _tails(self, canvas: skia.Canvas, x: float, y: float, turn: float,
+    def _sway(self, canvas: skia.Canvas, stride: float) -> None:
+        # A walk rocks him a little, about his middle, and lifts him.
+        canvas.translate(0.0, -1.0 * abs(stride))
+        canvas.translate(0.0, -2.0)
+        canvas.skew(0.045 * stride, 0.0)
+        canvas.translate(0.0, 2.0)
+
+    def _tails(self, canvas: skia.Canvas, x: float, y: float,
                stride: float) -> None:
-        self._put(canvas, self.tail, x, y, turn + 13.0 - 12.0 * stride)
-        self._put(canvas, self.tail, x, y, turn - 13.0 + 10.0 * stride)
+        self._put(canvas, self.tail, x - 0.6, y, 10.0 + 13.0 * stride)
+        self._put(canvas, self.tail, x + 0.6, y, -12.0 + 9.0 * stride)
+        self._put(canvas, self.knot, x, y)
 
-    def _legs(self, canvas: skia.Canvas, stride: float) -> None:
-        for side in (-1.0, 1.0):
-            step = 2.4 * stride * side
-            self._put(canvas, self.leg, side * 5.0, 15.0 + step)
-            self._put(canvas, self.boot, side * 5.0, 24.2 + step)
-
-    def _front(self, canvas: skia.Canvas, stride: float, armed: bool) -> None:
-        self._legs(canvas, -stride)
+    def _eye(self, canvas: skia.Canvas, x: float, y: float,
+             side: float) -> None:
+        # `side` is 1 for his left eye, which is on the right, and -1 for
+        # the other; the light is in the same place in the two of them.
         canvas.save()
-        canvas.translate(0.0, -1.1 * abs(stride))
-        self._tails(canvas, 7.0, -3.0, 14.0, stride)
-        self._arm(canvas, -10.4, -1.5, 9.0 + (60.0 if armed else 22.0 * stride))
-        self.tunic.draw(canvas)
+        canvas.translate(x, y)
+        canvas.save()
+        canvas.scale(side, 1.0)
+        self.eye.draw(canvas)
+        self.iris.draw(canvas)
+        self.lash.draw(canvas)
+        canvas.restore()
+        self.glint.draw(canvas)
+        canvas.restore()
+
+    def _feet(self, canvas: skia.Canvas, stride: float) -> None:
+        for side in (-1.0, 1.0):
+            self._put(canvas, self.boot, side * 5.2,
+                      24.5 + 2.2 * stride * side)
+
+    def _front(self, canvas: skia.Canvas, stride: float, armed: bool,
+               x: float, y: float) -> None:
+        self._feet(canvas, -stride)
+        canvas.save()
+        self._sway(canvas, stride)
+        self.robe.draw(canvas)
+        self.under.draw(canvas)
+        self.folds.draw(canvas)
+        self.edge.draw(canvas)
         self.hem.draw(canvas)
-        self.belt.draw(canvas)
-        self.buckle.draw(canvas)
-        self._arm(canvas, 10.4, -1.5, -9.0 + 16.0 * stride, True)
-        self.wrap.draw(canvas)
-        self._put(canvas, self.knot, 7.0, -3.2)
-        self._put(canvas, self.ear, -12.2, -13.6)
-        self._put(canvas, self.ear, 12.2, -13.6)
-        self.tuft.draw(canvas)
+        self.sash.draw(canvas)
+        self._tails(canvas, 6.4, 8.2, stride)
+        if armed:
+            self._reach(canvas, -10.6, -2.6, x, y)
+        else:
+            self._arm(canvas, -10.6, -2.6, 10.0 + 9.0 * stride)
+        self._arm(canvas, 10.6, -2.6, -10.0 + 9.0 * stride)
+        self.inside.draw(canvas)
         self.face.draw(canvas)
-        self.front_hair.draw(canvas)
-        for side in (-1.0, 1.0):
-            self._put(canvas, self.eye, side * 4.7, -11.6)
-            self._put(canvas, self.glint, side * 4.7, -11.6)
-            self._put(canvas, self.cheek, side * 8.2, -8.2)
+        self.fringe.draw(canvas)
+        self.shaded.draw(canvas)
+        self._eye(canvas, -4.2, -14.0, -1.0)
+        self._eye(canvas, 4.2, -14.0, 1.0)
+        self._put(canvas, self.cheek, -6.3, -11.0)
+        self._put(canvas, self.cheek, 6.3, -11.0)
         self.mouth.draw(canvas)
+        self.rim.draw(canvas)
+        self.clasp.draw(canvas)
+        self.gem.draw(canvas)
         canvas.restore()
 
-    def _back(self, canvas: skia.Canvas, stride: float, armed: bool) -> None:
-        self._legs(canvas, stride)
+    def _back(self, canvas: skia.Canvas, stride: float, armed: bool,
+              x: float, y: float) -> None:
+        self._feet(canvas, stride)
         canvas.save()
-        canvas.translate(0.0, -1.1 * abs(stride))
-        self._arm(canvas, -10.4, -1.5, 9.0 - (150.0 if armed else 22.0 * stride))
-        self._arm(canvas, 10.4, -1.5, -9.0 - 22.0 * stride)
-        self.tunic.draw(canvas)
+        self._sway(canvas, -stride)
+        if armed:
+            # The arm goes out ahead of him, which is behind what is seen.
+            self._reach(canvas, 10.6, -2.6, x, y)
+        self.back.draw(canvas)
+        self.back_under.draw(canvas)
+        self.back_folds.draw(canvas)
         self.hem.draw(canvas)
-        self.belt.draw(canvas)
-        self.strap.draw(canvas)
-        canvas.save()
-        canvas.translate(1.5, 6.5)
-        canvas.scale(1.2, 1.2)
-        self._shield(canvas)
-        canvas.restore()
-        self._tails(canvas, -5.0, -3.0, 112.0, stride)
-        self.wrap.draw(canvas)
-        self._put(canvas, self.knot, -5.0, -2.6)
-        self._put(canvas, self.ear, -12.2, -13.6)
-        self._put(canvas, self.ear, 12.2, -13.6)
-        self.tuft.draw(canvas)
-        self.back_hair.draw(canvas)
+        self.sash.draw(canvas)
+        self._tails(canvas, -6.4, 8.2, -stride)
+        self._arm(canvas, -10.6, -2.6, 10.0 - 9.0 * stride)
+        if not armed:
+            self._arm(canvas, 10.6, -2.6, -10.0 - 9.0 * stride)
         canvas.restore()
 
-    def _side(self, canvas: skia.Canvas, stride: float, armed: bool) -> None:
+    def _side(self, canvas: skia.Canvas, stride: float, armed: bool,
+              x: float, y: float) -> None:
         for side in (1.0, -1.0):
             reach = 5.6 * stride * side
             lift = 2.0 * max(-stride * side, 0.0)
-            self._put(canvas, self.leg, reach * 0.6, 15.0 - lift)
-            self._put(canvas, self.boot, reach - 0.8, 24.2 - lift)
+            self._put(canvas, self.side_boot, reach - 0.6, 24.6 - lift)
         canvas.save()
-        canvas.translate(0.0, -1.1 * abs(stride))
-        self._tails(canvas, 6.0, -3.2, 2.0, stride)
-        self.side_tunic.draw(canvas)
-        self.side_hem.draw(canvas)
-        self.side_belt.draw(canvas)
-        self.side_wrap.draw(canvas)
-        self._put(canvas, self.knot, 6.0, -3.2)
-        self.nose.draw(canvas)
+        canvas.translate(0.0, -1.0 * abs(stride))
         self.side_face.draw(canvas)
-        self._put(canvas, self.ear, 2.6, -13.4)
-        self.tuft.draw(canvas)
-        self.side_hair.draw(canvas)
-        self._put(canvas, self.eye, -7.6, -11.6)
-        self._put(canvas, self.glint, -8.4, -11.6)
-        self._put(canvas, self.cheek, -4.6, -8.2)
+        self.side_fringe.draw(canvas)
+        self.side.draw(canvas)
+        self.side_shaded.draw(canvas)
+        self.side_rim.draw(canvas)
+        self._eye(canvas, -8.8, -15.2, -1.0)
+        self._put(canvas, self.cheek, -6.6, -12.0)
         self.side_mouth.draw(canvas)
-        self._arm(canvas, 0.6, -1.0,
-                  62.0 if armed else -30.0 * stride, not armed)
+        self.side_under.draw(canvas)
+        self.side_folds.draw(canvas)
+        self.side_hem.draw(canvas)
+        self.side_sash.draw(canvas)
+        self._tails(canvas, 1.2, 8.4, stride)
+        if armed:
+            self._reach(canvas, 0.8, -2.6, x, y)
+        else:
+            self._arm(canvas, 0.8, -2.6, 4.0 - 26.0 * stride)
         canvas.restore()
 
     def _weapon(self, canvas: skia.Canvas, facing: str, strike: float,
                 index: int) -> None:
-        if index < 0:
-            # A spell: nothing is held.
-            return
-        weapon = self.weapons[index]
-        went = _ease(min(strike * 1.6, 1.0))
         x, y = HAND[facing]
         canvas.save()
         canvas.translate(x, y)
+        if index < 0:
+            # A spell: nothing is held, the hand lights up.
+            canvas.save()
+            radius = 5.0 + 7.0 * _ease(min(strike * 2.0, 1.0))
+            canvas.scale(radius, radius)
+            canvas.drawCircle(0.0, 0.0, 1.0, self.spark)
+            canvas.restore()
+            self.hand.draw(canvas)
+            canvas.restore()
+            return
+        weapon = self.weapons[index]
+        went = _ease(min(strike * 1.6, 1.0))
         canvas.rotate(AIM[facing])
         if weapon.thrust:
             canvas.translate(0.0, PUSH - 2.0 * PUSH * went)
@@ -318,5 +414,5 @@ class HeroArt:
                     self.trail_core)
             canvas.rotate(turn)
         weapon.draw(canvas)
-        self.glove.draw(canvas)
+        self.hand.draw(canvas)
         canvas.restore()

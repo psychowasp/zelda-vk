@@ -2,40 +2,47 @@ from __future__ import annotations
 
 import skia
 
-from .ink import Shape, box, cel, flat, line, oval, poly
+from .ink import Form, Shape, Tone, box, cel, line, oval, poly
 
-STEEL: tuple[int, int] = (0xFFEAF1F5, 0xFFA7B6C3)
-WOOD: tuple[int, int] = (0xFFA87445, 0xFF75502D)
-GOLD: tuple[int, int] = (0xFFF6C660, 0xFFCB8B2E)
-CLOTH: tuple[int, int] = (0xFFE2474B, 0xFFB12E3A)
+STEEL: Tone = (0xFFFFFFFF, 0xFFDCE6EE, 0xFFA3B3C3, 0xFF4A5868)
+WOOD: Tone = (0xFFC38F5C, 0xFF9B6B40, 0xFF6F4827, 0xFF3D2412)
+GOLD: Tone = (0xFFFFEBAE, 0xFFF5C257, 0xFFCE8C2C, 0xFF7A4A13)
+CLOTH: Tone = (0xFFF57074, 0xFFDB454C, 0xFFA92D39, 0xFF5E1420)
 
-
-def _split(tones: tuple[int, int], half: float) -> skia.Paint:
-    # Light on the left of the middle line, dark on the right.
-    return cel(tones[0], tones[1], (-half, 0.0), (half, 0.0), 0.5)
+Part = Shape | Form
 
 
-def _sword(edge: skia.Paint) -> list[Shape]:
+def _blade(path: skia.Path, half: float) -> Shape:
+    # Ground to a ridge down its middle: light on the left of it, dark on
+    # the right.
+    return Shape(path, cel(STEEL[0], STEEL[2], (-half, 0.0), (half, 0.0), 0.5),
+                 line(1.0, STEEL[3]))
+
+
+def _part(path: skia.Path, tone: Tone) -> Form:
+    return Form(path, tone, 0.7, 1.1, 1.0)
+
+
+def _sword() -> list[Part]:
     return [
-        Shape(poly([(-4, -8), (-4, -37), (0, -44), (4, -37), (4, -8)]),
-              _split(STEEL, 4), edge),
-        Shape(box(-2.4, -7, 4.8, 10, 2), _split(CLOTH, 2.4), edge),
-        Shape(box(-9, -10, 18, 4.4, 2), _split(GOLD, 9), edge),
-        Shape(oval(0, 4.5, 3, 3), _split(GOLD, 3), edge),
+        _blade(poly([(-3.8, -8), (-3.8, -37), (0, -44), (3.8, -37),
+                     (3.8, -8)]), 3.8),
+        _part(box(-2.3, -7, 4.6, 10, 2), CLOTH),
+        _part(box(-9, -10.2, 18, 4.4, 2.2), GOLD),
+        _part(oval(0, 4.6, 3, 3), GOLD),
     ]
 
 
-def _lance(edge: skia.Paint) -> list[Shape]:
+def _lance() -> list[Part]:
     return [
-        Shape(box(-1.9, -50, 3.8, 58, 1.8), _split(WOOD, 1.9), edge),
-        Shape(poly([(0, -64), (5.5, -52), (0, -45), (-5.5, -52)]),
-              _split(STEEL, 5.5), edge),
-        Shape(poly([(-3.5, -44), (3.5, -44), (2, -37), (0, -40), (-2, -37)]),
-              _split(CLOTH, 3.5), edge),
+        _part(box(-1.8, -50, 3.6, 58, 1.8), WOOD),
+        _blade(poly([(0, -64), (5.5, -52), (0, -45), (-5.5, -52)]), 5.5),
+        _part(poly([(-3.5, -44), (3.5, -44), (2, -37), (0, -40), (-2, -37)]),
+              CLOTH),
     ]
 
 
-def _axe(edge: skia.Paint) -> list[Shape]:
+def _axe() -> list[Part]:
     blade = skia.Path()
     for side in (-1, 1):
         blade.moveTo(side * 1.5, -33)
@@ -44,13 +51,13 @@ def _axe(edge: skia.Paint) -> list[Shape]:
         blade.quadTo(side * 9, -19, side * 1.5, -22)
         blade.close()
     return [
-        Shape(box(-2.2, -34, 4.4, 42, 2), _split(WOOD, 2.2), edge),
-        Shape(blade, _split(STEEL, 19), edge),
-        Shape(box(-3.2, -35, 6.4, 15, 2), _split(GOLD, 3.2), edge),
+        _part(box(-2.1, -34, 4.2, 42, 2), WOOD),
+        Form(blade, STEEL, 1.0, 2.4, 1.0),
+        _part(box(-3.2, -35, 6.4, 15, 2), GOLD),
     ]
 
 
-def _rapier(edge: skia.Paint) -> list[Shape]:
+def _rapier() -> list[Part]:
     guard = skia.Path()
     guard.moveTo(-8, -9)
     guard.quadTo(-9, 2, 0, 3)
@@ -58,14 +65,14 @@ def _rapier(edge: skia.Paint) -> list[Shape]:
     guard.quadTo(0, -5, -8, -9)
     guard.close()
     return [
-        Shape(poly([(-1.8, -7), (-1.2, -40), (0, -46), (1.2, -40), (1.8, -7)]),
-              _split(STEEL, 1.8), edge),
-        Shape(guard, _split(GOLD, 8), edge),
-        Shape(box(-1.8, -3, 3.6, 10, 1.8), _split(WOOD, 1.8), edge),
+        _blade(poly([(-1.8, -7), (-1.2, -40), (0, -46), (1.2, -40),
+                     (1.8, -7)]), 1.8),
+        _part(guard, GOLD),
+        _part(box(-1.8, -3, 3.6, 10, 1.8), WOOD),
     ]
 
 
-def _sai(edge: skia.Paint) -> list[Shape]:
+def _sai() -> list[Part]:
     prongs = skia.Path()
     for side in (-1, 1):
         prongs.moveTo(side * 1.5, -6)
@@ -76,11 +83,11 @@ def _sai(edge: skia.Paint) -> list[Shape]:
         prongs.lineTo(side * 1.5, -10)
         prongs.close()
     return [
-        Shape(prongs, _split(STEEL, 9.5), edge),
-        Shape(poly([(-2, -6), (-1.4, -29), (0, -35), (1.4, -29), (2, -6)]),
-              _split(STEEL, 2), edge),
-        Shape(box(-2.2, -7, 4.4, 12, 2), _split(CLOTH, 2.2), edge),
-        Shape(oval(0, 6, 2.6, 2.6), _split(GOLD, 2.6), edge),
+        Form(prongs, STEEL, 0.7, 1.2, 1.0),
+        _blade(poly([(-2, -6), (-1.4, -29), (0, -35), (1.4, -29), (2, -6)]),
+               2.0),
+        _part(box(-2.2, -7, 4.4, 12, 2), CLOTH),
+        _part(oval(0, 6, 2.6, 2.6), GOLD),
     ]
 
 
@@ -90,9 +97,8 @@ class WeaponArt:
     __slots__ = ("name", "parts", "reach", "thrust")
 
     def __init__(self, name: str) -> None:
-        edge = line(1.8)
         self.name: str = name
-        self.parts: list[Shape] = _MAKERS[name](edge)
+        self.parts: list[Part] = _MAKERS[name]()
         self.reach: float = _REACH[name]
         self.thrust: bool = name in _THRUST
 

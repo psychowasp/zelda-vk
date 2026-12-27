@@ -136,30 +136,30 @@ class MonsterKind(NamedTuple):
     cooldown: float
     attack_effect: str
     death_effect: str
+    # How large the square it stands on is, and the solid part of that.
+    size: float
     body: Body
 
 
 MONSTERS: dict[str, MonsterKind] = {
     "bamboo": MonsterKind(
         "bamboo", 70.0, 120, 6.0, 180.0, 420.0, 50.0, 300.0, 0.9,
-        "leaf_attack", "bamboo", (10.0, 2.0, 34.0)),
+        "leaf_attack", "bamboo", 64.0, (10.0, 2.0, 34.0)),
     "spirit": MonsterKind(
         "spirit", 100.0, 110, 8.0, 240.0, 420.0, 60.0, 350.0, 0.9,
-        "thunder", "nova", (10.0, 2.0, 34.0)),
+        "thunder", "nova", 64.0, (10.0, 2.0, 34.0)),
     "squid": MonsterKind(
         "squid", 100.0, 100, 20.0, 180.0, 420.0, 80.0, 360.0, 1.0,
-        "slash", "smoke_orange", (10.0, 2.0, 34.0)),
+        "slash", "smoke_orange", 64.0, (10.0, 2.0, 34.0)),
     "raccoon": MonsterKind(
         "raccoon", 300.0, 250, 40.0, 120.0, 300.0, 120.0, 400.0, 1.2,
-        "claw", "raccoon", (40.0, 12.0, 180.0)),
+        "claw", "raccoon", 240.0, (40.0, 12.0, 180.0)),
 }
-MONSTER_STATES: tuple[str, ...] = ("idle", "move", "attack")
 # Seconds a monster holds its attack pose and blinks after a hit.
 MONSTER_POSE: float = 0.4
 MONSTER_HURT: float = 0.3
 
-# Milliseconds a frame of an animation stays.
-FRAME_TIME: float = 150.0
+# Milliseconds a frame of an effect stays.
 EFFECT_FRAME_TIME: float = 60.0
 # The effects of assets/particles that the game plays.
 EFFECTS: tuple[str, ...] = (

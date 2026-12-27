@@ -36,11 +36,8 @@ from .ui import DebugPanel, Hud, UpgradeMenu  # noqa: F401
 # The layers, from the one drawn first to the one drawn last, and the
 # animation systems of those whose sprites are animated. `actors` is drawn
 # by Skia, the others are KivEnt's renderers.
-LAYERS: list[str] = [
-    "floor", "under", "monsters_back", "actors", "monsters_front", "over",
-    "effects",
-]
-ANIMATORS: list[str] = ["anim_back", "anim_front", "anim_effects"]
+LAYERS: list[str] = ["floor", "under", "actors", "over", "effects"]
+ANIMATORS: list[str] = ["anim_effects"]
 # What stands still while the game is paused.
 RUNNING: list[str] = ["logic", *ANIMATORS]
 

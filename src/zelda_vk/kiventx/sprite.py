@@ -8,8 +8,6 @@ if TYPE_CHECKING:
     from kivent_core.systems.position_systems import PositionComponent2D
     from kivent_core.systems.renderers import RenderComponent
 
-    from .grid import Grid
-
 
 class Rect:
     __slots__ = ("height", "width", "x", "y")
@@ -90,51 +88,3 @@ class Sprite:
 
     def hide(self) -> None:
         self.render.render = False
-
-
-class Actor(Sprite):
-    # A sprite that walks: the solid part of it (`hitbox`) is stopped by
-    # what is solid in the grid.
-    __slots__ = ("_rise", "half_height", "half_width", "hitbox")
-
-    def __init__(self, gameworld: GameWorld, x: float, y: float, texture: str,
-                 model: str, size: tuple[float, float],
-                 body: tuple[float, float, float], layer: str,
-                 animator: str = "", animation: str = "",
-                 visible: bool = True) -> None:
-        super().__init__(gameworld, x, y, texture, model, layer, animator,
-                         animation, visible)
-        width, height = size
-        inset, bottom, tall = body
-        self.half_width: float = width / 2
-        self.half_height: float = height / 2
-        # From the bottom of the hitbox up to the middle of the image.
-        self._rise: float = height / 2 - bottom
-        self.hitbox: Rect = Rect(
-            x - width / 2 + inset, y - self._rise, width - 2 * inset, tall)
-
-    def step(self, dx: float, dy: float, grid: Grid) -> None:
-        # One axis after the other, so it slides along what it runs into.
-        box = self.hitbox
-        if dx:
-            box.x += dx
-            grid.push_x(box, dx)
-        if dy:
-            box.y += dy
-            grid.push_y(box, dy)
-        self.move_to(box.x + box.width / 2, box.y + self._rise)
-
-    def touches(self, box: Rect) -> bool:
-        # Whether the box is on the image, not only on its solid part.
-        return (
-            box.x < self.x + self.half_width
-            and self.x - self.half_width < box.x + box.width
-            and box.y < self.y + self.half_height
-            and self.y - self.half_height < box.y + box.height
-        )
-
-    def place(self, x: float, y: float) -> None:
-        box = self.hitbox
-        box.x = x - box.width / 2
-        box.y = y - self._rise
-        self.move_to(x, y)

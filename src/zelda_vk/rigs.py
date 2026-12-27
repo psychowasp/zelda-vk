@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     import skia
 
     from .art.hero import HeroArt
+    from .art.monsters import MonsterArt
 
 
 class HeroRig(Rig):
@@ -44,3 +45,27 @@ class HeroRig(Rig):
             canvas, self.facing, self.stride / 24.0,
             self.strike / 40.0 if self.strike >= 0 else -1.0, self.weapon,
             self.flash)
+
+
+class MonsterRig(Rig):
+    # A monster as the game has it now. The art is its kind's, shared by
+    # all of the kind.
+
+    def __init__(self, art: MonsterArt, x: float, y: float) -> None:
+        super().__init__(art.SPAN, x, y)
+        self.art: MonsterArt = art
+        self.state: int = 0
+        self.phase: int = 0
+        self.flash: bool = False
+
+    def pose(self, state: int, phase: float, flash: bool) -> None:
+        phase_step = int(phase * 20.0)
+        if (state != self.state or phase_step != self.phase
+                or flash != self.flash):
+            self.state = state
+            self.phase = phase_step
+            self.flash = flash
+            self.redraw()
+
+    def paint(self, canvas: skia.Canvas) -> None:
+        self.art.draw(canvas, self.state, self.phase / 20.0, self.flash)

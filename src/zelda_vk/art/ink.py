@@ -45,6 +45,12 @@ def glow(color: int, radius: float) -> skia.Paint:
         skia.Point(0.0, 0.0), radius, [color, color & 0x00FFFFFF]))
 
 
+def white() -> skia.Paint:
+    # For a layer: what is drawn in it comes out white, in its own shape.
+    return skia.Paint(ColorFilter=skia.ColorFilters.Blend(
+        0xFFFFFFFF, skia.BlendMode.kSrcATop))
+
+
 def oval(x: float, y: float, radius_x: float, radius_y: float) -> skia.Path:
     path = skia.Path()
     path.addOval(skia.Rect.MakeLTRB(

@@ -7,6 +7,7 @@ from kivent_core.managers.resource_managers import texture_manager
 from kivy.resources import resource_find
 
 from .art.hero import HeroArt
+from .art.monsters import KINDS
 from .art.weapons import WeaponArt
 from .kiventx.atlas import MODEL_FORMAT, Atlas
 from .kiventx.effects import Effects
@@ -21,7 +22,6 @@ from .settings import (
     EFFECTS,
     EMPTY,
     FLAMES,
-    FRAME_TIME,
     GRASS_BODY,
     GRASS_IDS,
     HEALTH,
@@ -29,7 +29,6 @@ from .settings import (
     LEAF_RISE,
     LEAVES,
     MONSTER_IDS,
-    MONSTER_STATES,
     MONSTERS,
     OBJECT_BODY,
     PLAYER_ID,
@@ -45,6 +44,7 @@ if TYPE_CHECKING:
     from kivent_core.systems.renderers import RenderComponent
 
     from .app import Game
+    from .art.monsters import MonsterArt
     from .kiventx.input import Controls
     from .settings import Body
     from .ui import Hud
@@ -106,13 +106,10 @@ class Level:
         # thing, which every picture of it is drawn with.
         self.hero_art: HeroArt = HeroArt(
             tuple(WeaponArt(weapon.name) for weapon in WEAPONS))
+        self.monster_art: dict[str, MonsterArt] = {
+            name: KINDS[name]() for name in MONSTERS}
 
         world = self.world
-        for name in MONSTERS:
-            for state in MONSTER_STATES:
-                world.add_frames(
-                    f"{name}_{state}", f"assets/monsters/{name}/{state}",
-                    FRAME_TIME)
         for key in GRASS_IDS.values():
             world.add(key, f"assets/grass/{key}.png")
         for row in self.objects:

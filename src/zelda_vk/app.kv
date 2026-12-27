@@ -191,11 +191,10 @@ Game:
             system_id: 'monsters_back'
             gameworld: gameworld
             system_names: ['monsters_back', 'position']
-        Layer:
-            system_id: 'player'
+        SkiaLayer:
+            system_id: 'actors'
             gameworld: gameworld
-            system_names: ['player', 'position']
-            size_of_batches: 1
+            updateable: True
         Layer:
             system_id: 'monsters_front'
             gameworld: gameworld
@@ -213,10 +212,6 @@ Game:
             system_id: 'anim_back'
             gameworld: gameworld
             system_names: ['anim_back', 'monsters_back']
-        Animator:
-            system_id: 'anim_player'
-            gameworld: gameworld
-            system_names: ['anim_player', 'player']
         Animator:
             system_id: 'anim_front'
             gameworld: gameworld

@@ -5,6 +5,7 @@ requires-python = ">=3.13"
 dependencies = [
     "kivent",
     "kivy>=2.3.1",
+    "kivy-vk-skia",
     "kivy-vulkan",
     "projectk",
 ]
@@ -19,6 +20,7 @@ build-backend = "uv_build"
 [tool.uv.sources]
 projectk = { path = "../ProjectK" }
 kivy-vulkan = { path = "../kivy-vulkan" }
+kivy-vk-skia = { path = "../kivy-vk-skia" }
 kivent = { path = "../kivent" }
 #kivent-core = { path = "kivent/modules/core", editable = false }
 

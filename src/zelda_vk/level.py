@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 from kivent_core.managers.resource_managers import texture_manager
 from kivy.resources import resource_find
 
+from .art.hero import HeroArt
+from .art.weapons import WeaponArt
 from .kiventx.atlas import MODEL_FORMAT, Atlas
 from .kiventx.effects import Effects
 from .kiventx.grid import Grid
@@ -13,12 +15,11 @@ from .kiventx.sprite import Rect
 from .kiventx.tile import Tile
 from .kiventx.util import import_csv_layout
 from .monster import Monster
-from .player import WEAPON_MODELS, Player
+from .player import Player
 from .settings import (
     EFFECT_FRAME_TIME,
     EFFECTS,
     EMPTY,
-    FACINGS,
     FLAMES,
     FRAME_TIME,
     GRASS_BODY,
@@ -101,21 +102,17 @@ class Level:
         self.gameworld.model_manager.load_textured_rectangle(
             MODEL_FORMAT, self.width, self.height, "ground", "ground")
 
+        # What Skia draws is made once: the shapes and the colours of each
+        # thing, which every picture of it is drawn with.
+        self.hero_art: HeroArt = HeroArt(
+            tuple(WeaponArt(weapon.name) for weapon in WEAPONS))
+
         world = self.world
-        for facing in FACINGS:
-            for name in (facing, f"{facing}_idle", f"{facing}_attack"):
-                world.add_frames(
-                    f"player_{name}", f"assets/player/{name}", FRAME_TIME)
         for name in MONSTERS:
             for state in MONSTER_STATES:
                 world.add_frames(
                     f"{name}_{state}", f"assets/monsters/{name}/{state}",
                     FRAME_TIME)
-        for weapon in WEAPONS:
-            for facing in FACINGS:
-                world.add(
-                    WEAPON_MODELS[weapon.name][facing],
-                    f"assets/weapons/{weapon.name}/{facing}.png")
         for key in GRASS_IDS.values():
             world.add(key, f"assets/grass/{key}.png")
         for row in self.objects:

@@ -53,6 +53,9 @@ OBJECT_BODY: Body = (8.0, 12.0, 84.0)
 # below is drawn under whoever walks by, the part above over them.
 PROP_SPLIT: float = 30.0
 
+# Strides of the player's walk a second.
+STRIDES: float = 2.6
+
 # Seconds.
 ATTACK_TIME: float = 0.3
 CAST_TIME: float = 0.3
@@ -91,14 +94,17 @@ class Weapon(NamedTuple):
     name: str
     cooldown: float
     damage: float
+    # What it hits: how far ahead of the player, and how far across.
+    reach: float
+    breadth: float
 
 
 WEAPONS: tuple[Weapon, ...] = (
-    Weapon("sword", 0.10, 15.0),
-    Weapon("lance", 0.40, 30.0),
-    Weapon("axe", 0.30, 20.0),
-    Weapon("rapier", 0.05, 8.0),
-    Weapon("sai", 0.08, 10.0),
+    Weapon("sword", 0.10, 15.0, 44.0, 44.0),
+    Weapon("lance", 0.40, 30.0, 64.0, 24.0),
+    Weapon("axe", 0.30, 20.0, 40.0, 52.0),
+    Weapon("rapier", 0.05, 8.0, 46.0, 24.0),
+    Weapon("sai", 0.08, 10.0, 35.0, 28.0),
 )
 
 

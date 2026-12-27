@@ -5,16 +5,25 @@ from math import cos, sin, tau
 import skia
 
 from .ink import (
-    Shape, blob, box, cel, cel_round, curve, flat, glow, line, oval, poly,
-    white)
+    Form, Shape, Tone, blob, box, curve, flat, glow, line, oval, poly, white)
 
 # What a monster is doing, as its rig is told.
 IDLE: int = 0
 MOVE: int = 1
 ATTACK: int = 2
 
-DARK: int = 0xFF1E1B2E
-SHADOW: int = 0x40101828
+DARK: int = 0xFF2A1D38
+SHADOW: int = 0x70101828
+WHITE: Tone = (0xFFFFFFFF, 0xFFFFFFFF, 0xFFD5DEEA, 0xFF4A5868)
+STALK: Tone = (0xFFCBEF86, 0xFF93CE52, 0xFF609C3A, 0xFF2E5A22)
+LEAF: Tone = (0xFFA0DE68, 0xFF66B346, 0xFF418635, 0xFF224F20)
+ROOT: Tone = (0xFF6FAE4C, 0xFF4B8A3A, 0xFF346A2E, 0xFF1D4420)
+COLD: Tone = (0xFFFFFFFF, 0xFFDDF2FF, 0xFFA9D5F2, 0xFF5A8FBE)
+HOT: Tone = (0xFFFFD873, 0xFFFF9A3A, 0xFFEA5230, 0xFF9A2A16)
+SQUID: Tone = (0xFFFFC683, 0xFFF68C3E, 0xFFCC5628, 0xFF7A2C14)
+FUR: Tone = (0xFFF9DC97, 0xFFE2AB5B, 0xFFB87C3B, 0xFF6A4220)
+MASK: Tone = (0xFFA97D4C, 0xFF7B5733, 0xFF583A20, 0xFF33200F)
+CREAM: Tone = (0xFFFFF8E2, 0xFFFBEAC5, 0xFFE5CA97, 0xFF8A6A3A)
 
 
 class MonsterArt:
@@ -26,6 +35,7 @@ class MonsterArt:
 
     def __init__(self) -> None:
         self.flash: skia.Paint = white()
+        self.ground: skia.Paint = glow(SHADOW, 1.0)
 
     def draw(self, canvas: skia.Canvas, state: int, phase: float,
              flash: bool) -> None:
@@ -39,8 +49,17 @@ class MonsterArt:
     def paint(self, canvas: skia.Canvas, state: int, phase: float) -> None:
         pass
 
-    def _put(self, canvas: skia.Canvas, shape: Shape, x: float, y: float,
-             turn: float = 0.0, scale_x: float = 1.0,
+    def _shadow(self, canvas: skia.Canvas, y: float, width: float,
+                height: float) -> None:
+        # What it throws on the ground, soft at its edge.
+        canvas.save()
+        canvas.translate(0.0, y)
+        canvas.scale(width, height)
+        canvas.drawCircle(0.0, 0.0, 1.0, self.ground)
+        canvas.restore()
+
+    def _put(self, canvas: skia.Canvas, shape: Shape | Form, x: float,
+             y: float, turn: float = 0.0, scale_x: float = 1.0,
              scale_y: float = 1.0) -> None:
         canvas.save()
         canvas.translate(x, y)
@@ -57,26 +76,26 @@ class BambooArt(MonsterArt):
 
     def __init__(self) -> None:
         super().__init__()
-        edge = line()
-        thin = line(1.4)
-        stalk = cel(0xFFA6D85E, 0xFF68A73C, (-11.0, 0.0), (11.0, 0.0), 0.56)
-        leaf = cel(0xFF7CC552, 0xFF4B8F38, (0.0, -3.0), (0.0, 3.0), 0.5)
-        self.shadow: Shape = Shape(oval(0, 27, 15, 4.5), flat(SHADOW))
-        self.leg: Shape = Shape(
-            box(-2.6, 0, 5.2, 9, 2.6), flat(0xFF3F7A33), edge)
-        self.stalk: Shape = Shape(box(-11, -22, 22, 44, 9), stalk, edge)
+        self.leg: Form = Form(box(-2.6, 0, 5.2, 9, 2.6), ROOT, 0.7, 1.2)
+        self.stalk: Form = Form(box(-11, -22, 22, 44, 9), STALK, 1.6, 4.2)
         self.ring: Shape = Shape(
-            curve([(-11, 0), (0, 2.4), (11, 0)]), line(1.8, 0xFF3F7A33))
-        self.rim: Shape = Shape(
-            oval(0, -21, 8.5, 3), flat(0xFFD8F09A), thin)
-        self.leaf: Shape = Shape(
-            blob([(0, 0), (9, -4.5), (20, 0), (9, 4.5)]), leaf, edge)
-        self.eye: Shape = Shape(oval(0, 0, 3.6, 4.2), flat(0xFFFFFFFF), thin)
+            curve([(-10.6, 0), (0, 2.4), (10.6, 0)]), line(1.3, STALK[3]))
+        self.ring_light: Shape = Shape(
+            curve([(-10.2, 1.5), (0, 3.9), (4.0, 3.4)]), line(0.9, STALK[0]))
+        self.rim: Form = Form(oval(0, -20.6, 8.2, 2.8), LEAF, 0.0, 0.0, 0.9)
+        self.leaf: Form = Form(
+            blob([(0, 0), (9, -4.5), (20, 0), (9, 4.5)], (0, 2)), LEAF, 0.9,
+            1.6)
+        self.vein: Shape = Shape(
+            curve([(2.5, 0), (10, -0.6), (17, 0)]), line(0.7, LEAF[2]))
+        self.eye: Form = Form(oval(0, 0, 3.6, 4.2), WHITE, 0.0, 1.0, 0.9)
         self.pupil: Shape = Shape(oval(0, 0.6, 1.7, 2.2), flat(DARK))
+        self.glint: Shape = Shape(oval(-0.5, -0.4, 0.7, 0.8), flat(0xFFFFFFFF))
         self.brow: Shape = Shape(
-            poly([(-4.6, -2.2), (4.6, 0.6), (4.6, 2.2), (-4.6, -0.4)]),
-            flat(DARK))
-        self.mouth: Shape = Shape(curve([(-3, 1), (0, -0.8), (3, 1)]), thin)
+            poly([(-4.6, -2.2), (4.6, 0.6), (4.6, 2.0), (-4.6, -0.6)]),
+            flat(STALK[3]))
+        self.mouth: Shape = Shape(
+            curve([(-3, 1), (0, -0.8), (3, 1)]), line(1.1, STALK[3]))
 
     def paint(self, canvas: skia.Canvas, state: int, phase: float) -> None:
         swing = sin(phase * tau)
@@ -85,7 +104,7 @@ class BambooArt(MonsterArt):
         lean = 3.0 * swing if state != ATTACK else 0.0
         spread = (48.0 + 22.0 * abs(swing) if state == ATTACK
                   else 12.0 + 8.0 * swing)
-        self.shadow.draw(canvas)
+        self._shadow(canvas, 27.0, 17.0, 5.0)
         for side in (-1.0, 1.0):
             self._put(canvas, self.leg, side * 12.0, 17.0 + 2.5 * side * step,
                       side * -24.0)
@@ -100,6 +119,7 @@ class BambooArt(MonsterArt):
             canvas.scale(side, 1.0)
             canvas.rotate(-spread)
             self.leaf.draw(canvas)
+            self.vein.draw(canvas)
             canvas.restore()
             canvas.save()
             canvas.translate(side * 3.0, -21.0)
@@ -107,14 +127,17 @@ class BambooArt(MonsterArt):
             canvas.rotate(-58.0 - 0.3 * spread)
             canvas.scale(0.8, 0.8)
             self.leaf.draw(canvas)
+            self.vein.draw(canvas)
             canvas.restore()
         self.stalk.draw(canvas)
-        self._put(canvas, self.ring, 0.0, 2.0)
-        self._put(canvas, self.ring, 0.0, 12.0)
+        for y in (2.0, 12.0):
+            self._put(canvas, self.ring, 0.0, y)
+            self._put(canvas, self.ring_light, 0.0, y)
         self.rim.draw(canvas)
         for side in (-1.0, 1.0):
             self._put(canvas, self.eye, side * 4.8, -9.0)
             self._put(canvas, self.pupil, side * 4.4, -9.0)
+            self._put(canvas, self.glint, side * 4.4, -9.0)
             self._put(canvas, self.brow, side * 4.8, -13.4, 0.0, -side, 1.0)
         self._put(canvas, self.mouth, 0.0, -3.2,
                   0.0, 1.0, -1.6 if state == ATTACK else 1.0)
@@ -127,21 +150,17 @@ class SpiritArt(MonsterArt):
 
     def __init__(self) -> None:
         super().__init__()
-        edge = line()
         flame = blob([(0, -27), (5.5, -15), (13.5, -2), (13, 11), (0, 19),
-                      (-13, 11), (-13.5, -2), (-7, -13)])
+                      (-13, 11), (-13.5, -2), (-7, -13)], (0,))
         core = blob([(0, -13), (4, -5), (8, 3), (7, 11), (0, 15), (-7, 11),
                      (-8, 3), (-3.5, -4)])
-        self.shadow: Shape = Shape(oval(0, 27, 12, 3.8), flat(SHADOW))
-        self.cold: tuple[Shape, Shape, skia.Paint] = (
-            Shape(flame, cel(0xFFF4FBFF, 0xFFACD9F2, (0.0, -27.0),
-                             (0.0, 19.0), 0.62), edge),
+        self.cold: tuple[Form, Shape, skia.Paint] = (
+            Form(flame, COLD, 1.4, 4.0),
             Shape(core, flat(0xFFFFFFFF)),
             glow(0x70BDE6FF, 1.0))
-        self.hot: tuple[Shape, Shape, skia.Paint] = (
-            Shape(flame, cel(0xFFFFA63D, 0xFFE9502E, (0.0, -27.0),
-                             (0.0, 19.0), 0.55), edge),
-            Shape(core, flat(0xFFFFE27A)),
+        self.hot: tuple[Form, Shape, skia.Paint] = (
+            Form(flame, HOT, 1.4, 4.0),
+            Shape(core, flat(0xFFFFEE9C)),
             glow(0x80FFB85A, 1.0))
         self.light: skia.Path = oval(0, 0, 1, 1)
         self.eye: Shape = Shape(box(-1.6, -3.2, 3.2, 6.4, 1.6), flat(DARK))
@@ -154,8 +173,7 @@ class SpiritArt(MonsterArt):
         flame, core, light = self.cold if state == IDLE else self.hot
         lift = -4.0 + 2.5 * wave
         grow = 1.14 + 0.08 * wave if state == ATTACK else 1.0
-        self._put(canvas, self.shadow, 0.0, 0.0, 0.0,
-                  1.0 - 0.1 * wave, 1.0)
+        self._shadow(canvas, 27.0, 13.5 - 1.4 * wave, 4.2)
         canvas.save()
         canvas.translate(0.0, lift)
         canvas.save()
@@ -186,25 +204,20 @@ class SquidArt(MonsterArt):
 
     def __init__(self) -> None:
         super().__init__()
-        edge = line()
-        thin = line(1.4)
-        skin = cel(0xFFFFA552, 0xFFE2682F, (-8.0, -26.0), (10.0, 8.0), 0.6)
-        arm = cel(0xFFF58A3C, 0xFFCB5527, (-3.0, 0.0), (3.0, 0.0), 0.5)
-        self.shadow: Shape = Shape(oval(0, 27, 17, 4.8), flat(SHADOW))
-        self.arm: Shape = Shape(
+        self.arm: Form = Form(
             blob([(-3.6, 0), (3.6, 0), (3.0, 9), (4.4, 17), (1.2, 21),
-                  (-1.6, 16), (-3.0, 9)]), arm, edge)
-        self.fin: Shape = Shape(
-            poly([(0, 0), (12, -9), (9, 5)]), arm, edge)
-        self.mantle: Shape = Shape(
+                  (-1.6, 16), (-3.0, 9)]), SQUID, 0.8, 1.5)
+        self.fin: Form = Form(
+            blob([(0, 0), (12, -9), (9, 5)], (1,)), SQUID, 0.8, 1.4)
+        self.mantle: Form = Form(
             blob([(0, -28), (10, -22), (15, -8), (15, 5), (8, 11), (-8, 11),
-                  (-15, 5), (-15, -8), (-10, -22)]), skin, edge)
-        self.spot: Shape = Shape(oval(0, 0, 2.6, 2.0), flat(0xFFFFCB86))
-        self.eye: Shape = Shape(oval(0, 0, 4.4, 5.0), flat(0xFFFFFFFF), thin)
+                  (-15, 5), (-15, -8), (-10, -22)]), SQUID, 1.6, 4.4)
+        self.spot: Shape = Shape(oval(0, 0, 2.6, 2.0), flat(0xFFFFD9A6))
+        self.eye: Form = Form(oval(0, 0, 4.4, 5.0), WHITE, 0.0, 1.2, 0.9)
         self.pupil: Shape = Shape(box(-1.2, -3.0, 2.4, 6.0, 1.2), flat(DARK))
         self.brow: Shape = Shape(
-            poly([(-5.4, -2.6), (5.4, 0.8), (5.4, 2.6), (-5.4, -0.6)]),
-            flat(DARK))
+            poly([(-5.4, -2.6), (5.4, 0.8), (5.4, 2.4), (-5.4, -0.8)]),
+            flat(SQUID[3]))
 
     def paint(self, canvas: skia.Canvas, state: int, phase: float) -> None:
         wave = sin(phase * tau)
@@ -212,7 +225,7 @@ class SquidArt(MonsterArt):
         flare = 26.0 if state == ATTACK else 0.0
         squash = 0.04 * wave if state != ATTACK else 0.1 * abs(wave)
         hop = -2.5 * abs(wave) if state == MOVE else 0.0
-        self.shadow.draw(canvas)
+        self._shadow(canvas, 27.0, 19.0, 5.4)
         canvas.save()
         canvas.translate(0.0, hop)
         for index, x in enumerate((-10.5, -3.6, 3.6, 10.5)):
@@ -245,59 +258,58 @@ class RaccoonArt(MonsterArt):
 
     def __init__(self) -> None:
         super().__init__()
-        edge = line(3.4)
-        thin = line(2.0)
-        fur = cel(0xFFEDBE6C, 0xFFCC8E42, (-60.0, -40.0), (70.0, 90.0), 0.56)
-        dark_fur = cel(0xFF8A6238, 0xFF63432A, (0.0, -10.0), (0.0, 10.0), 0.5)
-        self.shadow: Shape = Shape(oval(0, 100, 84, 16), flat(SHADOW))
-        self.tail: Shape = Shape(
+        thin = line(1.6, FUR[3])
+        self.tail: Form = Form(
             blob([(0, 0), (30, -14), (64, -44), (82, -88), (70, -124),
-                  (44, -120), (40, -84), (22, -50), (-6, -26)]), fur, edge)
+                  (44, -120), (40, -84), (22, -50), (-6, -26)]), FUR, 3.6,
+            9.0, 2.6)
         self.rings: skia.Path = skia.Path()
         for y in (-34, -62, -92, -116):
             self.rings.addRect(skia.Rect.MakeXYWH(-20, y, 120, 13))
-        self.ring_paint: skia.Paint = flat(0xFF7A5632)
-        self.body: Shape = Shape(
+        self.ring_paint: skia.Paint = flat(0xD07B5733)
+        self.body: Form = Form(
             blob([(0, -34), (46, -24), (70, 22), (66, 72), (34, 98),
-                  (-34, 98), (-66, 72), (-70, 22), (-46, -24)]), fur, edge)
-        self.belly: Shape = Shape(
-            oval(0, 50, 40, 38), flat(0xFFFBE9C2), thin)
-        self.foot: Shape = Shape(oval(0, 0, 24, 12), dark_fur, edge)
-        self.arm: Shape = Shape(
+                  (-34, 98), (-66, 72), (-70, 22), (-46, -24)]), FUR, 4.5,
+            14.0, 2.6)
+        self.belly: Form = Form(oval(0, 50, 40, 38), CREAM, 0.0, 7.0, 0.0)
+        self.foot: Form = Form(oval(0, 0, 24, 12), MASK, 2.4, 4.0, 2.6)
+        self.arm: Form = Form(
             blob([(-13, 0), (13, 0), (16, 34), (8, 52), (-8, 52),
-                  (-16, 34)]), fur, edge)
+                  (-16, 34)]), FUR, 3.0, 5.0, 2.6)
         self.claws: Shape = Shape(
             poly([(-10, 50), (-7, 64), (-3, 52), (0, 66), (3, 52), (7, 64),
-                  (10, 50)]), flat(0xFFFFFFFF), thin)
-        self.ear: Shape = Shape(
-            poly([(-14, 4), (0, -22), (14, 4)]), dark_fur, edge)
-        self.head: Shape = Shape(
+                  (10, 50)]), flat(0xFFFFFFFF), line(1.6, WHITE[3]))
+        self.ear: Form = Form(
+            blob([(-14, 4), (0, -22), (14, 4)], (1,)), MASK, 2.4, 3.6, 2.6)
+        self.head: Form = Form(
             blob([(0, -50), (38, -44), (56, -14), (44, 14), (0, 24),
-                  (-44, 14), (-56, -14), (-38, -44)]), fur, edge)
-        self.mask: Shape = Shape(
+                  (-44, 14), (-56, -14), (-38, -44)]), FUR, 4.5, 11.0, 2.6)
+        self.mask: Form = Form(
             blob([(0, -22), (26, -28), (50, -12), (32, 2), (0, -4),
-                  (-32, 2), (-50, -12), (-26, -28)]), flat(0xFF6B4A2E), thin)
-        self.snout: Shape = Shape(
-            oval(0, 8, 20, 14), flat(0xFFFBE9C2), thin)
+                  (-32, 2), (-50, -12), (-26, -28)]), MASK, 0.0, 4.0, 0.0)
+        self.snout: Form = Form(oval(0, 8, 20, 14), CREAM, 2.0, 4.0, 1.6)
         self.nose: Shape = Shape(oval(0, 1, 6.5, 4.5), flat(DARK))
+        self.nose_light: Shape = Shape(
+            oval(-2, -0.6, 2.2, 1.2), flat(0x80FFFFFF))
         self.fang: Shape = Shape(
-            poly([(-3, 0), (3, 0), (0, 8)]), flat(0xFFFFFFFF), thin)
+            poly([(-3, 0), (3, 0), (0, 8)]), flat(0xFFFFFFFF),
+            line(1.2, WHITE[3]))
         self.eye: Shape = Shape(oval(0, 0, 6.5, 5.5), flat(0xFFFFE9A0), thin)
         self.pupil: Shape = Shape(oval(0, 0, 2.4, 4.4), flat(DARK))
         self.brow: Shape = Shape(
-            poly([(-10, -4), (10, 2), (10, 6), (-10, 0)]), flat(DARK))
+            poly([(-10, -4), (10, 2), (10, 6), (-10, 0)]), flat(MASK[3]))
 
     def paint(self, canvas: skia.Canvas, state: int, phase: float) -> None:
         wave = sin(phase * tau)
         breathe = 0.025 * wave
         sway = 5.0 * wave if state == MOVE else 0.0
         raised = 1.0 if state == ATTACK else 0.0
-        self.shadow.draw(canvas)
+        self._shadow(canvas, 100.0, 92.0, 18.0)
         # The tail, ringed: the rings are cut to its shape.
         canvas.save()
         canvas.translate(40.0, 78.0)
         canvas.rotate(6.0 * wave + 10.0 * raised)
-        canvas.drawPath(self.tail.path, self.tail.fill)
+        self.tail.draw(canvas)
         canvas.save()
         canvas.clipPath(self.tail.path, True)
         canvas.drawPath(self.rings, self.ring_paint)
@@ -330,6 +342,7 @@ class RaccoonArt(MonsterArt):
         self.mask.draw(canvas)
         self.snout.draw(canvas)
         self.nose.draw(canvas)
+        self.nose_light.draw(canvas)
         for side in (-1.0, 1.0):
             self._put(canvas, self.fang, side * 8.0, 14.0)
             self._put(canvas, self.eye, side * 22.0, -14.0)

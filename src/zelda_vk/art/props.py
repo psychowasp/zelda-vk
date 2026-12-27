@@ -6,7 +6,7 @@ import skia
 
 from .ink import (
     Form, Points, Shape, Tone, blob, both, box, curves, cut, flat, glow, line,
-    moved, oval, union)
+    moved, oval, poly, union)
 
 LIME: Tone = (0xFFD3EC78, 0xFFA6D452, 0xFF76B040, 0xFF3D6E2A)
 LEAF: Tone = (0xFFA6DC72, 0xFF74BE58, 0xFF4D9648, 0xFF2A5E32)
@@ -362,7 +362,8 @@ class Sitter(PropArt):
 
 
 class Sentinel(PropArt):
-    # A guard of stone in a helmet, behind a round shield, moss on him.
+    # A guard of stone in a helmet, behind a round shield, a sword at his
+    # side, moss on him.
     SIZE: tuple[float, float, float] = (76.0, 134.0, 14.0)
 
     def __init__(self) -> None:
@@ -381,10 +382,13 @@ class Sentinel(PropArt):
             Form(oval(-22.0, -48.0, 27.0, 29.0), STONE, 3.4, 9.0, 1.8),
             Shape(oval(-22.0, -48.0, 19.0, 21.0), line(1.6, STONE[2])),
             Form(oval(-22.0, -48.0, 6.0, 6.5), STONE, 1.6, 3.0, 1.4),
-            # A spear, held upright at his other side.
-            Form(box(36.0, -122.0, 6.0, 104.0, 3.0), STONE, 1.6, 2.6, 1.5),
-            Form(blob([(39, -138), (47, -122), (39, -114), (31, -122)],
-                      (0, 2)), STONE, 1.6, 3.0, 1.5),
+            # A sword, held upright at his other side.
+            Form(poly([(33, -62), (33, -124), (39, -138), (45, -124),
+                       (45, -62)]), STONE, 1.6, 3.0, 1.5),
+            Shape(curves(((39, -132), (39, -66))), line(1.3, STONE[2])),
+            Form(box(36.0, -58.0, 6.0, 24.0, 3.0), STONE, 1.4, 2.4, 1.4),
+            Form(box(26.0, -65.0, 26.0, 8.0, 3.5), STONE, 1.6, 3.0, 1.5),
+            Form(oval(39.0, -32.0, 5.0, 5.0), STONE, 1.4, 2.4, 1.4),
             Form(_puffs(22.0, -80.0, 16.0, 8.0, 6, 0.14), MOSS, 1.4, 3.2, 1.2),
             Form(_puffs(-34.0, -20.0, 15.0, 7.0, 6, 0.14, 0.6), MOSS, 1.4, 3.2,
                  1.2),

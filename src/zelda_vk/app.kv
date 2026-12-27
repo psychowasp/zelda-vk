@@ -177,11 +177,10 @@ Game:
             gameworld: gameworld
             updateable: True
             do_components: False
-        Layer:
-            system_id: 'floor'
+        Ground:
+            system_id: 'ground'
             gameworld: gameworld
-            system_names: ['floor', 'position']
-            size_of_batches: 1
+            updateable: True
         Stage:
             system_id: 'stage'
             gameworld: gameworld

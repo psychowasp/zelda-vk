@@ -24,6 +24,11 @@ build-backend = "pyspirv_builder"
 textures-top-down = true
 
 # Everything that stands on the map: rectangles of the sheet of pictures.
+[tool.pyspirv.ground]
+source = "src/zelda_vk/shaders/ground.py"
+output = "src/zelda_vk/shaders/ground.spv"
+target = "graphics"
+
 [tool.pyspirv.stage]
 source = "src/zelda_vk/shaders/stage.py"
 output = "src/zelda_vk/shaders/stage.spv"

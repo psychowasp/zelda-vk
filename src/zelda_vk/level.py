@@ -3,14 +3,12 @@ from __future__ import annotations
 from random import choice
 from typing import TYPE_CHECKING
 
-from kivent_core.managers.resource_managers import texture_manager
-from kivy.resources import resource_find
-
 from .art.hero import HeroArt
 from .art.monsters import KINDS
 from .art.props import grass, objects
+from .art.terrain import Terrain
 from .art.weapons import WeaponArt
-from .kiventx.atlas import MODEL_FORMAT, Atlas
+from .kiventx.atlas import Atlas
 from .kiventx.effects import Effects
 from .kiventx.grid import Grid
 from .kiventx.sprite import Rect
@@ -44,6 +42,7 @@ if TYPE_CHECKING:
 
     from .app import Game
     from .art.monsters import MonsterArt
+    from .kiventx.ground import Ground
     from .kiventx.input import Controls
     from .kiventx.stage import Stage
     from .settings import Body
@@ -67,7 +66,8 @@ class Level:
         self.hud: Hud = game.hud
         self.controls: Controls = game.controls
         self.camera: GameView = self.gameworld.system_manager["camera"]
-        # Everything that stands on the map, and the effects.
+        # The ground, everything that stands on it, and the effects.
+        self.ground: Ground = self.gameworld.system_manager["ground"]
         self.stage: Stage = self.gameworld.system_manager["stage"]
         self.sparks: Atlas = Atlas(self.gameworld, "sparks")
         self.monsters: list[Monster] = []
@@ -83,6 +83,9 @@ class Level:
             "assets/map/map_Objects.csv")
         self.entities: list[list[str]] = import_csv_layout(
             "assets/map/map_Entities.csv")
+        # The ground, of each half of a tile.
+        self.terrain: list[list[str]] = import_csv_layout(
+            "assets/map/map_Terrain.csv")
         self.rows: int = len(self.blocks)
         self.columns: int = len(self.blocks[0])
         self.width: float = self.columns * TILE_SIZE
@@ -97,10 +100,7 @@ class Level:
         self.show_stats()
 
     def load_graphics(self) -> None:
-        texture_manager.load_image(
-            resource_find("assets/graphics/tilemap/ground.png"))
-        self.gameworld.model_manager.load_textured_rectangle(
-            MODEL_FORMAT, self.width, self.height, "ground", "ground")
+        self.ground.show(Terrain(self.terrain, TILE_SIZE / 2))
 
         # What Skia draws is made once: the shapes and the colours of each
         # thing, which every picture of it is drawn with.
@@ -131,14 +131,6 @@ class Level:
         sparks.build()
 
     def create_map(self) -> None:
-        gameworld = self.gameworld
-        gameworld.init_entity(
-            {
-                "position": (self.width / 2, self.height / 2),
-                "floor": {"texture": "ground", "model_key": "ground"},
-            },
-            ["position", "floor"],
-        )
         half = TILE_SIZE / 2
         start = (half, half)
         # From the top row down: what stands further down is made later,

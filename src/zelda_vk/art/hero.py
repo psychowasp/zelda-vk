@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from math import atan2, degrees, hypot
-
 import skia
 
 from .ink import (
@@ -19,17 +17,22 @@ DEEP: int = 0xFF172252
 EYE: int = 0xFF2A1D38
 IRIS: int = 0xFF4F86E0
 
-# The way the weapon points for each facing, in degrees from straight up,
-# and where the hand that holds it is.
-AIM: dict[str, float] = {"up": 0.0, "right": 90.0, "down": 180.0, "left": 270.0}
-HAND: dict[str, tuple[float, float]] = {
-    "up": (13.0, -10.0), "down": (-12.6, 9.0), "left": (-11.5, 3.0),
-    "right": (11.5, 3.0)}
-# How far a swung weapon turns to each side, and a pushed one goes.
-SWING: float = 75.0
-PUSH: float = 12.0
-# How long an arm is, from the shoulder to the hand.
+# The arm that holds the weapon, for each side he is seen from (the side
+# is drawn looking left): where its shoulder is, how far it is turned from
+# hanging down when it is held straight out ahead, and when a swing starts
+# and ends. The weapon is in its hand, and goes where the arm takes it.
+SHOULDER: dict[str, tuple[float, float]] = {
+    "front": (-10.6, -2.6), "back": (10.6, -2.6), "side": (0.8, -2.6)}
+AHEAD: dict[str, float] = {"front": 0.0, "back": 180.0, "side": 90.0}
+SWING: dict[str, tuple[float, float]] = {
+    "front": (64.0, -64.0), "back": (244.0, 116.0), "side": (168.0, 34.0)}
+# The wrist: how far the weapon hangs back behind the arm when a swing
+# starts, and how far it is ahead of it at the end.
+LAG: float = 34.0
+LEAD: float = 22.0
+# How long an arm is, from the shoulder to the hand, and its sleeve.
 ARM: float = 12.9
+CUFF: float = 12.2
 
 # The robe from the front, below its hood: narrow at the shoulders, wide
 # at the hem, which waves.
@@ -115,6 +118,12 @@ class HeroArt:
         self.cuff: Form = Form(
             cut(sleeve, moved(sleeve, 0.0, -2.0)), TRIM, 0.5, 0.8, 0.7)
         self.hand: Form = Form(oval(0, 0, 2.3, 2.1), SKIN, 0.6, 0.9, 0.9)
+        # Closed around what it holds.
+        self.fist: Form = Form(box(-3.3, -2.9, 6.6, 5.8, 2.6), SKIN, 0.7, 1.1,
+                               0.9)
+        self.knuckles: Shape = Shape(
+            curves(((-3.0, -0.9), (3.0, -0.9)), ((-3.0, 1.0), (3.0, 1.0))),
+            line(0.6, SKIN[2]))
         self.boot: Form = Form(oval(0, 0, 4.3, 3.2), BOOT, 0.9, 1.4)
         self.tail: Form = Form(blob(TAIL, (0, 1, 2, 3, 4)), SASH, 0.6, 1.0, 0.8)
         self.knot: Form = Form(oval(0, 0, 2.4, 2.1), SASH, 0.6, 0.9, 0.8)
@@ -215,23 +224,16 @@ class HeroArt:
         canvas.scale(1.0, 0.3)
         canvas.drawCircle(0.0, 0.0, 15.0, self.ground)
         canvas.restore()
-        armed = strike >= 0.0
-        if armed and facing == "up":
-            self._weapon(canvas, facing, strike, weapon)
-        x, y = HAND[facing]
         canvas.save()
         if facing == "right":
             canvas.scale(-1.0, 1.0)
-            x = -x
         if facing in ("left", "right"):
-            self._side(canvas, stride, armed, x, y)
+            self._side(canvas, stride, strike, weapon)
         elif facing == "up":
-            self._back(canvas, stride, armed, x, y)
+            self._back(canvas, stride, strike, weapon)
         else:
-            self._front(canvas, stride, armed, x, y)
+            self._front(canvas, stride, strike, weapon)
         canvas.restore()
-        if armed and facing != "up":
-            self._weapon(canvas, facing, strike, weapon)
         if flash:
             canvas.restore()
 
@@ -257,18 +259,62 @@ class HeroArt:
         self.cuff.draw(canvas)
         canvas.restore()
 
-    def _reach(self, canvas: skia.Canvas, x: float, y: float, to_x: float,
-               to_y: float) -> None:
-        # An arm from the shoulder at (x, y) out to a hand at
-        # (to_x, to_y), which is drawn with what it holds.
-        to_x -= x
-        to_y -= y
+    def _wield(self, canvas: skia.Canvas, view: str, strike: float,
+               index: int) -> None:
+        # The arm that strikes, and what its hand holds. A weapon that is
+        # swung goes round with the arm, from the shoulder; one that is
+        # pushed goes out with it; with none, a spell lights the hand.
+        weapon = self.weapons[index] if index >= 0 else None
+        went = _ease(min(strike * 1.6, 1.0))
+        reach = ARM
+        wrist = 0.0
         canvas.save()
-        canvas.translate(x, y)
-        canvas.rotate(degrees(atan2(-to_x, to_y)))
-        canvas.scale(1.0, hypot(to_x, to_y) / ARM)
+        canvas.translate(*SHOULDER[view])
+        if weapon is None or weapon.thrust:
+            # Drawn back to the body, then out.
+            turn = AHEAD[view]
+            reach = ARM * (0.6 + 0.55 * went)
+        else:
+            start, end = SWING[view]
+            way = 1.0 if start > end else -1.0
+            turn = start + (end - start) * went
+            wrist = way * (LAG - (LAG + LEAD) * went)
+            if strike < 0.75:
+                # What the blade has gone through, from where it started.
+                radius = ARM + weapon.reach * 0.84
+                first = start + way * LAG * 0.8 + 90.0
+                now = turn + wrist * 0.8 + 90.0
+                self.arc.setLTRB(-radius, -radius, radius, radius)
+                canvas.drawArc(self.arc, first, now - first, False, self.trail)
+                canvas.drawArc(
+                    self.arc, now, max(min(first - now, 40.0), -40.0), False,
+                    self.trail_core)
+        canvas.rotate(turn)
+        if weapon is not None:
+            # Its grip is where the hand is; it points on from the arm.
+            canvas.save()
+            canvas.translate(0.0, reach)
+            canvas.rotate(180.0 + wrist)
+            weapon.draw(canvas)
+            canvas.restore()
+        canvas.save()
+        canvas.scale(1.0, (reach - 1.6) / CUFF)
         self.sleeve.draw(canvas)
         self.cuff.draw(canvas)
+        canvas.restore()
+        canvas.translate(0.0, reach)
+        if weapon is None:
+            canvas.save()
+            glow = 5.0 + 7.0 * went
+            canvas.scale(glow, glow)
+            canvas.drawCircle(0.0, 0.0, 1.0, self.spark)
+            canvas.restore()
+            self.hand.draw(canvas)
+        else:
+            # Closed around the grip, over it.
+            canvas.rotate(wrist)
+            self.fist.draw(canvas)
+            self.knuckles.draw(canvas)
         canvas.restore()
 
     def _sway(self, canvas: skia.Canvas, stride: float) -> None:
@@ -304,8 +350,9 @@ class HeroArt:
             self._put(canvas, self.boot, side * 5.2,
                       24.5 + 2.2 * stride * side)
 
-    def _front(self, canvas: skia.Canvas, stride: float, armed: bool,
-               x: float, y: float) -> None:
+    def _front(self, canvas: skia.Canvas, stride: float, strike: float,
+               weapon: int) -> None:
+        armed = strike >= 0.0
         self._feet(canvas, -stride)
         canvas.save()
         self._sway(canvas, stride)
@@ -316,9 +363,7 @@ class HeroArt:
         self.hem.draw(canvas)
         self.sash.draw(canvas)
         self._tails(canvas, 6.4, 8.2, stride)
-        if armed:
-            self._reach(canvas, -10.6, -2.6, x, y)
-        else:
+        if not armed:
             self._arm(canvas, -10.6, -2.6, 10.0 + 9.0 * stride)
         self._arm(canvas, 10.6, -2.6, -10.0 + 9.0 * stride)
         self.inside.draw(canvas)
@@ -333,16 +378,20 @@ class HeroArt:
         self.rim.draw(canvas)
         self.clasp.draw(canvas)
         self.gem.draw(canvas)
+        if armed:
+            # Out ahead of him, which is nearer than he is.
+            self._wield(canvas, "front", strike, weapon)
         canvas.restore()
 
-    def _back(self, canvas: skia.Canvas, stride: float, armed: bool,
-              x: float, y: float) -> None:
+    def _back(self, canvas: skia.Canvas, stride: float, strike: float,
+              weapon: int) -> None:
+        armed = strike >= 0.0
         self._feet(canvas, stride)
         canvas.save()
         self._sway(canvas, -stride)
         if armed:
-            # The arm goes out ahead of him, which is behind what is seen.
-            self._reach(canvas, 10.6, -2.6, x, y)
+            # Out ahead of him, which is behind what is seen of him.
+            self._wield(canvas, "back", strike, weapon)
         self.back.draw(canvas)
         self.back_under.draw(canvas)
         self.back_folds.draw(canvas)
@@ -354,8 +403,8 @@ class HeroArt:
             self._arm(canvas, 10.6, -2.6, -10.0 - 9.0 * stride)
         canvas.restore()
 
-    def _side(self, canvas: skia.Canvas, stride: float, armed: bool,
-              x: float, y: float) -> None:
+    def _side(self, canvas: skia.Canvas, stride: float, strike: float,
+              weapon: int) -> None:
         for side in (1.0, -1.0):
             reach = 5.6 * stride * side
             lift = 2.0 * max(-stride * side, 0.0)
@@ -375,44 +424,8 @@ class HeroArt:
         self.side_hem.draw(canvas)
         self.side_sash.draw(canvas)
         self._tails(canvas, 1.2, 8.4, stride)
-        if armed:
-            self._reach(canvas, 0.8, -2.6, x, y)
+        if strike >= 0.0:
+            self._wield(canvas, "side", strike, weapon)
         else:
             self._arm(canvas, 0.8, -2.6, 4.0 - 26.0 * stride)
-        canvas.restore()
-
-    def _weapon(self, canvas: skia.Canvas, facing: str, strike: float,
-                index: int) -> None:
-        x, y = HAND[facing]
-        canvas.save()
-        canvas.translate(x, y)
-        if index < 0:
-            # A spell: nothing is held, the hand lights up.
-            canvas.save()
-            radius = 5.0 + 7.0 * _ease(min(strike * 2.0, 1.0))
-            canvas.scale(radius, radius)
-            canvas.drawCircle(0.0, 0.0, 1.0, self.spark)
-            canvas.restore()
-            self.hand.draw(canvas)
-            canvas.restore()
-            return
-        weapon = self.weapons[index]
-        went = _ease(min(strike * 1.6, 1.0))
-        canvas.rotate(AIM[facing])
-        if weapon.thrust:
-            canvas.translate(0.0, PUSH - 2.0 * PUSH * went)
-        else:
-            turn = -SWING + 2.0 * SWING * went
-            if strike < 0.75:
-                # What the blade has gone through, from where it started.
-                radius = weapon.reach * 0.86
-                self.arc.setLTRB(-radius, -radius, radius, radius)
-                canvas.drawArc(
-                    self.arc, -90.0 - SWING, turn + SWING, False, self.trail)
-                canvas.drawArc(
-                    self.arc, -90.0 + turn, -min(turn + SWING, 40.0), False,
-                    self.trail_core)
-            canvas.rotate(turn)
-        weapon.draw(canvas)
-        self.hand.draw(canvas)
         canvas.restore()

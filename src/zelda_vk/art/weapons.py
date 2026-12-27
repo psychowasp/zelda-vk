@@ -25,17 +25,19 @@ def _part(path: skia.Path, tone: Tone) -> Form:
 
 def _sword() -> list[Part]:
     return [
-        _blade(poly([(-3.8, -8), (-3.8, -37), (0, -44), (3.8, -37),
-                     (3.8, -8)]), 3.8),
-        _part(box(-2.3, -7, 4.6, 10, 2), CLOTH),
-        _part(box(-9, -10.2, 18, 4.4, 2.2), GOLD),
-        _part(oval(0, 4.6, 3, 3), GOLD),
+        _blade(poly([(-3.8, -6), (-3.8, -37), (0, -44), (3.8, -37),
+                     (3.8, -6)]), 3.8),
+        # The grip is as long as the hand that closes around it: the
+        # guard is over the hand, the pommel under it.
+        _part(box(-2.2, -4.5, 4.4, 9, 2), CLOTH),
+        _part(box(-9, -7.8, 18, 4.4, 2.2), GOLD),
+        _part(oval(0, 5.0, 2.7, 2.7), GOLD),
     ]
 
 
 def _lance() -> list[Part]:
     return [
-        _part(box(-1.8, -50, 3.6, 58, 1.8), WOOD),
+        _part(box(-1.8, -50, 3.6, 72, 1.8), WOOD),
         _blade(poly([(0, -64), (5.5, -52), (0, -45), (-5.5, -52)]), 5.5),
         _part(poly([(-3.5, -44), (3.5, -44), (2, -37), (0, -40), (-2, -37)]),
               CLOTH),
@@ -51,7 +53,7 @@ def _axe() -> list[Part]:
         blade.quadTo(side * 9, -19, side * 1.5, -22)
         blade.close()
     return [
-        _part(box(-2.1, -34, 4.2, 42, 2), WOOD),
+        _part(box(-2.1, -34, 4.2, 44, 2), WOOD),
         Form(blade, STEEL, 1.0, 2.4, 1.0),
         _part(box(-3.2, -35, 6.4, 15, 2), GOLD),
     ]
@@ -59,16 +61,17 @@ def _axe() -> list[Part]:
 
 def _rapier() -> list[Part]:
     guard = skia.Path()
-    guard.moveTo(-8, -9)
-    guard.quadTo(-9, 2, 0, 3)
-    guard.quadTo(9, 2, 8, -9)
-    guard.quadTo(0, -5, -8, -9)
+    guard.moveTo(-8, -10)
+    guard.quadTo(-9, -3, 0, -3.4)
+    guard.quadTo(9, -3, 8, -10)
+    guard.quadTo(0, -6.5, -8, -10)
     guard.close()
     return [
         _blade(poly([(-1.8, -7), (-1.2, -40), (0, -46), (1.2, -40),
                      (1.8, -7)]), 1.8),
+        _part(box(-1.8, -5, 3.6, 12, 1.8), WOOD),
         _part(guard, GOLD),
-        _part(box(-1.8, -3, 3.6, 10, 1.8), WOOD),
+        _part(oval(0, 7.4, 2.4, 2.4), GOLD),
     ]
 
 
@@ -86,8 +89,8 @@ def _sai() -> list[Part]:
         Form(prongs, STEEL, 0.7, 1.2, 1.0),
         _blade(poly([(-2, -6), (-1.4, -29), (0, -35), (1.4, -29), (2, -6)]),
                2.0),
-        _part(box(-2.2, -7, 4.4, 12, 2), CLOTH),
-        _part(oval(0, 6, 2.6, 2.6), GOLD),
+        _part(box(-2.2, -6, 4.4, 11, 2), CLOTH),
+        _part(oval(0, 6.2, 2.6, 2.6), GOLD),
     ]
 
 

@@ -217,8 +217,12 @@ class Level:
         scale = camera.camera_scale
         width = camera.width * scale
         height = camera.height * scale
-        left = _within(self.player.x - width / 2, self.width - width)
-        bottom = _within(self.player.y - height / 2, self.height - height)
+        # On whole pixels: what stands on the map is drawn on them, and
+        # would shift against the ground otherwise.
+        left = round(_within(
+            self.player.x - width / 2, self.width - width) / scale) * scale
+        bottom = round(_within(
+            self.player.y - height / 2, self.height - height) / scale) * scale
         view = self._view
         if (left != view[0] or bottom != view[1] or width != view[2]
                 or height != view[3]):

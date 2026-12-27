@@ -9,8 +9,8 @@ from .kiventx.effects import (
 TILE_SIZE: int = 64
 # Tiles of the world on screen from top to bottom, whatever the window's size.
 VIEW_TILES: int = 12
-# The water of the ground image, for what a big window shows around the map.
-WATER_COLOR: tuple[float, float, float, float] = (0.443, 0.867, 0.933, 1.0)
+# The sea of the ground's shader, for the window before the game is drawn.
+WATER_COLOR: tuple[float, float, float, float] = (0.31, 0.69, 0.91, 1.0)
 
 # What the numbers in the map layers (assets/map/*.csv) stand for.
 EMPTY: str = "-1"

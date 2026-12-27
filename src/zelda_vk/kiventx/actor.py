@@ -9,19 +9,19 @@ if TYPE_CHECKING:
     from kivent_core.systems.position_systems import PositionComponent2D
 
     from .grid import Grid
-    from .skia import Rig
+    from .stage import Picture, Stage, Stand
 
 
 class Actor:
-    # An entity of the gameworld that walks: a position, a canvas of Skia's
-    # that shows it there (`rig`, in the SkiaLayer `layer`), and the solid
-    # part of it (`hitbox`), which is stopped by what is solid in the grid.
+    # An entity of the gameworld that walks: a position, the picture that
+    # shows it there (on the sheet of `stage`), and the solid part of it
+    # (`hitbox`), which is stopped by what is solid in the grid.
     __slots__ = ("_rise", "entity", "half_height", "half_width", "hitbox",
-                 "position", "rig", "x", "y")
+                 "position", "stand", "x", "y")
 
-    def __init__(self, gameworld: GameWorld, x: float, y: float, rig: Rig,
-                 size: tuple[float, float], body: tuple[float, float, float],
-                 layer: str) -> None:
+    def __init__(self, gameworld: GameWorld, stage: Stage, x: float,
+                 y: float, picture: Picture, size: tuple[float, float],
+                 body: tuple[float, float, float]) -> None:
         width, height = size
         inset, bottom, tall = body
         self.half_width: float = width / 2
@@ -30,13 +30,15 @@ class Actor:
         self._rise: float = height / 2 - bottom
         self.hitbox: Rect = Rect(
             x - width / 2 + inset, y - self._rise, width - 2 * inset, tall)
-        self.rig: Rig = rig
-        rig.drop = self._rise
-        rig.place(x, y)
+        stage.sheet.add(picture)
+        layer = stage.system_id
         self.entity: int = gameworld.init_entity(
-            {"position": (x, y), layer: {"rig": rig}}, ["position", layer])
-        self.position: PositionComponent2D = (
-            gameworld.entities[self.entity].position)
+            {"position": (x, y),
+             layer: {"picture": picture, "drop": self._rise}},
+            ["position", layer])
+        entity = gameworld.entities[self.entity]
+        self.position: PositionComponent2D = entity.position
+        self.stand: Stand = getattr(entity, layer)
         self.x: float = x
         self.y: float = y
 

@@ -13,9 +13,21 @@ dependencies = [
 [project.scripts]
 zelda_vk = "zelda_vk:main"
 
+# PySpirv's build backend: `uv sync` compiles each shader below into the
+# source tree, beside the code that loads it; `uv build` puts it in the wheel.
 [build-system]
-requires = ["uv_build>=0.12.7,<0.13.0"]
-build-backend = "uv_build"
+requires = ["pyspirv"]
+build-backend = "pyspirv_builder"
+
+# Skia's pictures are top row first.
+[tool.pyspirv.globals]
+textures-top-down = true
+
+# Everything that stands on the map: rectangles of the sheet of pictures.
+[tool.pyspirv.stage]
+source = "src/zelda_vk/shaders/stage.py"
+output = "src/zelda_vk/shaders/stage.spv"
+target = "graphics"
 
 [tool.uv.sources]
 projectk = { path = "../ProjectK" }
@@ -27,12 +39,15 @@ kivent = { path = "../kivent" }
 [dependency-groups]
 dev = [
     "ksproject>=0.0.3",
+    "pyspirv>=0.0.1",
 ]
 
 
 [tool.uv]
 index-strategy = "unsafe-best-match"
 find-links = ["./wheelhouse"]
+# A shader that changed is compiled again by the next `uv run` or `uv sync`.
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/shaders/*.py" }]
 
 [tool.uv.pip]
 extra-index-url = [

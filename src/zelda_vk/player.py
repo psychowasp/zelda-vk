@@ -44,10 +44,10 @@ class Player(Actor):
                  "stats", "striking", "walk", "weapon", "weapon_box")
 
     def __init__(self, level: Level, x: float, y: float) -> None:
-        self.hero: HeroRig = HeroRig(level.hero_art, x, y)
+        self.hero: HeroRig = HeroRig(level.hero_art)
         super().__init__(
-            level.gameworld, x, y, self.hero, (TILE_SIZE, TILE_SIZE),
-            PLAYER_BODY, "actors")
+            level.gameworld, level.stage, x, y, self.hero,
+            (TILE_SIZE, TILE_SIZE), PLAYER_BODY)
         self.level: Level = level
         self.controls: Controls = level.controls
         # Where the weapon is while it strikes.

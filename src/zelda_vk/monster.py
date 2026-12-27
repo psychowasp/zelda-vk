@@ -21,10 +21,10 @@ class Monster(Actor):
     def __init__(self, level: Level, kind: MonsterKind, x: float,
                  y: float) -> None:
         art = level.monster_art[kind.name]
-        self.look: MonsterRig = MonsterRig(art, x, y)
+        self.look: MonsterRig = MonsterRig(art)
         super().__init__(
-            level.gameworld, x, y, self.look, (kind.size, kind.size),
-            kind.body, "actors")
+            level.gameworld, level.stage, x, y, self.look,
+            (kind.size, kind.size), kind.body)
         self.level: Level = level
         self.kind: MonsterKind = kind
         self.rates: tuple[float, float, float] = art.RATE
@@ -45,7 +45,7 @@ class Monster(Actor):
         # What it is doing, and where it is in the movement of that.
         self.state: int = IDLE
         self.phase: float = 0.0
-        self.look.hidden = False
+        self.stand.hidden = False
         self.place(self.home_x, self.home_y)
         self.look.pose(IDLE, 0.0, False)
 
@@ -95,7 +95,7 @@ class Monster(Actor):
         self.health -= damage
         if self.health <= 0.0:
             self.alive = False
-            self.look.hidden = True
+            self.stand.hidden = True
             level.effects.play(self.kind.death_effect, self.x, self.y)
             level.player.gain(self.kind.exp)
             return

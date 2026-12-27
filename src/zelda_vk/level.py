@@ -8,6 +8,7 @@ from kivy.resources import resource_find
 
 from .art.hero import HeroArt
 from .art.monsters import KINDS
+from .art.props import grass, objects
 from .art.weapons import WeaponArt
 from .kiventx.atlas import MODEL_FORMAT, Atlas
 from .kiventx.effects import Effects
@@ -17,13 +18,13 @@ from .kiventx.tile import Tile
 from .kiventx.util import import_csv_layout
 from .monster import Monster
 from .player import Player
+from .rigs import PropPicture
 from .settings import (
     EFFECT_FRAME_TIME,
     EFFECTS,
     EMPTY,
     FLAMES,
     GRASS_BODY,
-    GRASS_IDS,
     HEALTH,
     ENERGY,
     LEAF_RISE,
@@ -32,7 +33,6 @@ from .settings import (
     MONSTERS,
     OBJECT_BODY,
     PLAYER_ID,
-    PROP_SPLIT,
     SPELLS,
     TILE_SIZE,
     WEAPONS,
@@ -41,11 +41,11 @@ from .settings import (
 if TYPE_CHECKING:
     from kivent_core.gameworld import GameWorld
     from kivent_core.systems.gameview import GameView
-    from kivent_core.systems.renderers import RenderComponent
 
     from .app import Game
     from .art.monsters import MonsterArt
     from .kiventx.input import Controls
+    from .kiventx.stage import Stage
     from .settings import Body
     from .ui import Hud
 
@@ -68,12 +68,11 @@ class Level:
         self.controls: Controls = game.controls
         self.camera: GameView = self.gameworld.system_manager["camera"]
         # Everything that stands on the map, and the effects.
-        self.world: Atlas = Atlas(self.gameworld, "world")
+        self.stage: Stage = self.gameworld.system_manager["stage"]
         self.sparks: Atlas = Atlas(self.gameworld, "sparks")
         self.monsters: list[Monster] = []
         self.cut_grass: list[Tile] = []
         self.flames: list[Flame] = [Flame() for _ in range(4 * FLAMES)]
-        self._split: set[str] = set()
         self._view: list[float] = [0.0, 0.0, 0.0, 0.0]
 
         self.blocks: list[list[str]] = import_csv_layout(
@@ -92,6 +91,7 @@ class Level:
 
         self.load_graphics()
         self.create_map()
+        self.stage.sheet.lay_out()
         self.effects: Effects = Effects(
             self.gameworld, self.sparks, "effects", "anim_effects", 48)
         self.show_stats()
@@ -108,16 +108,17 @@ class Level:
             tuple(WeaponArt(weapon.name) for weapon in WEAPONS))
         self.monster_art: dict[str, MonsterArt] = {
             name: KINDS[name]() for name in MONSTERS}
-
-        world = self.world
-        for key in GRASS_IDS.values():
-            world.add(key, f"assets/grass/{key}.png")
-        for row in self.objects:
-            for number in row:
-                if number != EMPTY:
-                    world.add(
-                        f"object_{number}", f"assets/objects/{number:0>2}.png")
-        world.build()
+        # One picture of each kind of thing that stands on the map, by its
+        # number in the layer of the map it is in.
+        sheet = self.stage.sheet
+        self.grass_pictures: dict[str, PropPicture] = {
+            number: PropPicture(art) for number, art in grass().items()}
+        self.object_pictures: dict[str, PropPicture] = {
+            number: PropPicture(art) for number, art in objects().items()}
+        for picture in self.grass_pictures.values():
+            sheet.add(picture)
+        for picture in self.object_pictures.values():
+            sheet.add(picture)
 
         sparks = self.sparks
         for name in EFFECTS:
@@ -150,11 +151,13 @@ class Level:
                     self.grid.add(Tile(x, y, TILE_SIZE, TILE_SIZE, "edge"))
                 number = self.grass[row][column]
                 if number != EMPTY:
-                    self.add_prop(GRASS_IDS[number], x, y, "grass", GRASS_BODY)
+                    self.add_prop(
+                        self.grass_pictures[number], x, y, "grass", GRASS_BODY)
                 number = self.objects[row][column]
                 if number != EMPTY:
                     self.add_prop(
-                        f"object_{number}", x, y, "object", OBJECT_BODY)
+                        self.object_pictures[number], x, y, "object",
+                        OBJECT_BODY)
                 number = self.entities[row][column]
                 if number == PLAYER_ID:
                     start = (x + half, y + half)
@@ -165,40 +168,27 @@ class Level:
         self.start: tuple[float, float] = start
         self.player: Player = Player(self, *start)
 
-    def add_prop(self, key: str, x: float, y: float, kind: str,
+    def add_prop(self, picture: PropPicture, x: float, y: float, kind: str,
                  body: Body) -> Tile:
-        # Something that stands on the map, its bottom left corner at x, y.
-        # It is two entities: the foot of it is drawn under whoever walks
-        # by, the rest of it over them.
-        region = self.world.regions[key]
+        # Something that stands on the map, the bottom left corner of its
+        # ground at x, y: an entity where the middle of that ground is,
+        # which the stage shows. It stands where its solid part begins:
+        # whoever is in front of that is drawn over it, whoever is behind
+        # it under it.
+        width = picture.art.WIDTH
         inset, bottom, tall = body
-        low = int(bottom + PROP_SPLIT)
-        high = region.height - low
-        if key not in self._split:
-            self.world.add_model(f"{key}_high", key, 0, high)
-            self.world.add_model(f"{key}_low", key, high, low)
-            self._split.add(key)
-        center = x + region.width / 2
-        tile = Tile(
-            x + inset, y + bottom, region.width - 2 * inset, tall, kind,
-            (
-                self._part("under", f"{key}_low", center, y + low / 2),
-                self._part("over", f"{key}_high", center, y + low + high / 2),
-            ),
-        )
-        self.grid.add(tile)
-        return tile
-
-    def _part(self, layer: str, model: str, x: float,
-              y: float) -> RenderComponent:
         entity = self.gameworld.init_entity(
             {
-                "position": (x, y),
-                layer: {"texture": self.world.name, "model_key": model},
+                "position": (x + width / 2, y),
+                "stage": {"picture": picture, "drop": -bottom},
             },
-            ["position", layer],
+            ["position", "stage"],
         )
-        return getattr(self.gameworld.entities[entity], layer)
+        tile = Tile(
+            x + inset, y + bottom, width - 2 * inset, tall, kind,
+            self.gameworld.entities[entity].stage)
+        self.grid.add(tile)
+        return tile
 
     def update(self, dt: float) -> None:
         player = self.player

@@ -182,20 +182,10 @@ Game:
             gameworld: gameworld
             system_names: ['floor', 'position']
             size_of_batches: 1
-        Layer:
-            system_id: 'under'
-            gameworld: gameworld
-            system_names: ['under', 'position']
-            size_of_batches: 32
-        SkiaLayer:
-            system_id: 'actors'
+        Stage:
+            system_id: 'stage'
             gameworld: gameworld
             updateable: True
-        Layer:
-            system_id: 'over'
-            gameworld: gameworld
-            system_names: ['over', 'position']
-            size_of_batches: 32
         Layer:
             system_id: 'effects'
             gameworld: gameworld

@@ -17,7 +17,6 @@ MONSTER_IDS: dict[str, str] = {
     "392": "raccoon",
     "393": "squid",
 }
-GRASS_IDS: dict[str, str] = {"8": "grass_1", "9": "grass_2", "10": "grass_3"}
 
 # Keys to what they do. Kivy's key codes.
 KEYS: dict[int, str] = {
@@ -49,10 +48,6 @@ Body = tuple[float, float, float]
 PLAYER_BODY: Body = (10.0, 2.0, 34.0)
 GRASS_BODY: Body = (6.0, 10.0, 36.0)
 OBJECT_BODY: Body = (8.0, 12.0, 84.0)
-# How far above the bottom of its solid part a prop is cut in two: the part
-# below is drawn under whoever walks by, the part above over them.
-PROP_SPLIT: float = 30.0
-
 # Strides of the player's walk a second.
 STRIDES: float = 2.6
 

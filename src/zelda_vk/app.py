@@ -28,15 +28,16 @@ from kivy.properties import ObjectProperty, StringProperty
 from kivy.uix.widget import Widget
 
 from .kiventx.input import Controls
-from .kiventx.skia import SkiaLayer
+from .kiventx.stage import Stage
 from .level import Level
 from .settings import KEYS, WATER_COLOR
 from .ui import DebugPanel, Hud, UpgradeMenu  # noqa: F401
 
 # The layers, from the one drawn first to the one drawn last, and the
-# animation systems of those whose sprites are animated. `actors` is drawn
-# by Skia, the others are KivEnt's renderers.
-LAYERS: list[str] = ["floor", "under", "actors", "over", "effects"]
+# animation systems of those whose sprites are animated. `stage` is what
+# stands on the map, drawn by Skia and put there by a shader; the others
+# are KivEnt's renderers.
+LAYERS: list[str] = ["floor", "stage", "effects"]
 ANIMATORS: list[str] = ["anim_effects"]
 # What stands still while the game is paused.
 RUNNING: list[str] = ["logic", *ANIMATORS]
@@ -62,7 +63,7 @@ class FrameAnimationSystem(AnimationSystem):
 
 Factory.register("LogicSystem", cls=LogicSystem)
 Factory.register("FrameAnimationSystem", cls=FrameAnimationSystem)
-Factory.register("SkiaLayer", cls=SkiaLayer)
+Factory.register("Stage", cls=Stage)
 
 
 class Game(Widget):

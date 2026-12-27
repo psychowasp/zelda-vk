@@ -2,21 +2,36 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .kiventx.skia import Rig
+from .kiventx.stage import Picture
 
 if TYPE_CHECKING:
     import skia
 
     from .art.hero import HeroArt
     from .art.monsters import MonsterArt
+    from .art.props import PropArt
 
 
-class HeroRig(Rig):
+class PropPicture(Picture):
+    # A kind of thing that stands on the map: one picture, for all of the
+    # kind.
+
+    def __init__(self, art: PropArt) -> None:
+        side, up, down = art.SIZE
+        super().__init__(2.0 * side, up + down, side, up)
+        self.art: PropArt = art
+
+    def paint(self, canvas: skia.Canvas) -> None:
+        self.art.draw(canvas)
+
+
+class HeroRig(Picture):
     # The hero as the game has him now: drawn again when `pose()` is given
     # another one, and not otherwise.
 
-    def __init__(self, art: HeroArt, x: float, y: float) -> None:
-        super().__init__(art.SPAN, x, y)
+    def __init__(self, art: HeroArt) -> None:
+        span = art.SPAN
+        super().__init__(2.0 * span, 2.0 * span, span, span)
         self.art: HeroArt = art
         self.facing: str = "down"
         self.stride: int = 0
@@ -47,12 +62,13 @@ class HeroRig(Rig):
             self.flash)
 
 
-class MonsterRig(Rig):
+class MonsterRig(Picture):
     # A monster as the game has it now. The art is its kind's, shared by
     # all of the kind.
 
-    def __init__(self, art: MonsterArt, x: float, y: float) -> None:
-        super().__init__(art.SPAN, x, y)
+    def __init__(self, art: MonsterArt) -> None:
+        span = art.SPAN
+        super().__init__(2.0 * span, 2.0 * span, span, span)
         self.art: MonsterArt = art
         self.state: int = 0
         self.phase: int = 0

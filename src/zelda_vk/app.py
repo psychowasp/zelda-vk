@@ -17,7 +17,6 @@ from kivy.config import Config
 # Config.set("graphics", "width", "1280")
 # Config.set("graphics", "height", "720")
 
-from kivent_core.systems.animation_sys import AnimationSystem
 from kivent_core.systems.gamesystem import GameSystem
 from kivy.app import App
 from kivy.clock import Clock
@@ -27,21 +26,20 @@ from kivy.lang import Builder
 from kivy.properties import ObjectProperty, StringProperty
 from kivy.uix.widget import Widget
 
+from .kiventx.effects import Effects
 from .kiventx.ground import Ground
 from .kiventx.input import Controls
 from .kiventx.stage import Stage
 from .level import Level
 from .settings import KEYS, WATER_COLOR
-from .ui import DebugPanel, Hud, UpgradeMenu  # noqa: F401
+from .ui import DebugPanel, Hud, Slot, UpgradeMenu  # noqa: F401
 
-# The layers, from the one drawn first to the one drawn last, and the
-# animation systems of those whose sprites are animated. `ground` is a
-# shader over masks Skia drew, `stage` what stands on the map, drawn by
-# Skia and put there by a shader; `effects` is a renderer of KivEnt's.
+# The layers, from the one drawn first to the one drawn last. `ground` is
+# a shader over masks Skia drew; `stage` is what stands on the map, drawn
+# by Skia and put there by a shader; `effects` is a shader alone.
 LAYERS: list[str] = ["ground", "stage", "effects"]
-ANIMATORS: list[str] = ["anim_effects"]
 # What stands still while the game is paused.
-RUNNING: list[str] = ["logic", *ANIMATORS]
+RUNNING: list[str] = ["logic"]
 
 
 class LogicSystem(GameSystem):
@@ -56,14 +54,8 @@ class LogicSystem(GameSystem):
             self.target(min(dt, 0.05))
 
 
-class FrameAnimationSystem(AnimationSystem):
-    # KivEnt's animation system, stepped once a frame like the logic.
-    def _update(self, dt: float) -> None:
-        self.update(dt)
-
-
 Factory.register("LogicSystem", cls=LogicSystem)
-Factory.register("FrameAnimationSystem", cls=FrameAnimationSystem)
+Factory.register("Effects", cls=Effects)
 Factory.register("Ground", cls=Ground)
 Factory.register("Stage", cls=Stage)
 
@@ -83,7 +75,7 @@ class Game(Widget):
 
     def start(self, dt: float) -> None:
         self.gameworld.init_gameworld(
-            ["position", *LAYERS, *ANIMATORS, "camera", "logic"],
+            ["position", *LAYERS, "camera", "logic"],
             callback=self.init_game,
         )
 
@@ -94,8 +86,7 @@ class Game(Widget):
         for layer in LAYERS:
             gameworld.system_manager[layer].gameview = "camera"
         self.setup_states()
-        # The game moves things, then their frames change, then they are
-        # drawn.
+        # The game moves things, then they are drawn.
         gameworld.system_manager.update_order = [*RUNNING, *LAYERS]
         self.controls: Controls = Controls(KEYS, self.on_action)
         self.level = Level(self)

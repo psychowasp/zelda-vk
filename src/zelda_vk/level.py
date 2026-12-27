@@ -8,17 +8,14 @@ from .art.monsters import KINDS
 from .art.props import grass, objects
 from .art.terrain import Terrain
 from .art.weapons import WeaponArt
-from .kiventx.atlas import Atlas
-from .kiventx.effects import Effects
 from .kiventx.grid import Grid
-from .kiventx.sprite import Rect
+from .kiventx.rect import Rect
 from .kiventx.tile import Tile
 from .kiventx.util import import_csv_layout
 from .monster import Monster
 from .player import Player
 from .rigs import PropPicture
 from .settings import (
-    EFFECT_FRAME_TIME,
     EFFECTS,
     EMPTY,
     FLAMES,
@@ -42,6 +39,7 @@ if TYPE_CHECKING:
 
     from .app import Game
     from .art.monsters import MonsterArt
+    from .kiventx.effects import Effects
     from .kiventx.ground import Ground
     from .kiventx.input import Controls
     from .kiventx.stage import Stage
@@ -69,7 +67,8 @@ class Level:
         # The ground, everything that stands on it, and the effects.
         self.ground: Ground = self.gameworld.system_manager["ground"]
         self.stage: Stage = self.gameworld.system_manager["stage"]
-        self.sparks: Atlas = Atlas(self.gameworld, "sparks")
+        self.effects: Effects = self.gameworld.system_manager["effects"]
+        self.effects.load(EFFECTS)
         self.monsters: list[Monster] = []
         self.cut_grass: list[Tile] = []
         self.flames: list[Flame] = [Flame() for _ in range(4 * FLAMES)]
@@ -95,8 +94,6 @@ class Level:
         self.load_graphics()
         self.create_map()
         self.stage.sheet.lay_out()
-        self.effects: Effects = Effects(
-            self.gameworld, self.sparks, "effects", "anim_effects", 48)
         self.show_stats()
 
     def load_graphics(self) -> None:
@@ -119,16 +116,6 @@ class Level:
             sheet.add(picture)
         for picture in self.object_pictures.values():
             sheet.add(picture)
-
-        sparks = self.sparks
-        for name in EFFECTS:
-            sparks.add_frames(
-                name, f"assets/particles/{name}", EFFECT_FRAME_TIME)
-        sparks.add_frames(
-            "flame", "assets/particles/flame/frames", EFFECT_FRAME_TIME)
-        sparks.add_frames(
-            "heal", "assets/particles/heal/frames", EFFECT_FRAME_TIME)
-        sparks.build()
 
     def create_map(self) -> None:
         half = TILE_SIZE / 2
@@ -194,7 +181,7 @@ class Level:
         for monster in self.monsters:
             if monster.alive:
                 monster.update(dt)
-        self.effects.update(dt)
+        self.effects.advance(dt)
         self.follow()
 
     def hit(self, box: Rect, damage: float) -> None:

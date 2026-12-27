@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from .kiventx.effects import (
+    BOLT, CLAW, FLAME, LEAVES as BURST, NOVA, PUFF, RING, SLASH, SPARKLE,
+    STORM, Look)
+
 TILE_SIZE: int = 64
 # Tiles of the world on screen from top to bottom, whatever the window's size.
 VIEW_TILES: int = 12
@@ -107,12 +111,11 @@ class Magic(NamedTuple):
     name: str
     strength: float
     cost: float
-    icon: str
 
 
 SPELLS: tuple[Magic, ...] = (
-    Magic("flame", 5.0, 20.0, "assets/particles/flame/fire.png"),
-    Magic("heal", 20.0, 10.0, "assets/particles/heal/heal.png"),
+    Magic("flame", 5.0, 20.0),
+    Magic("heal", 20.0, 10.0),
 )
 
 
@@ -154,12 +157,35 @@ MONSTERS: dict[str, MonsterKind] = {
 MONSTER_POSE: float = 0.4
 MONSTER_HURT: float = 0.3
 
-# Milliseconds a frame of an effect stays.
-EFFECT_FRAME_TIME: float = 60.0
-# The effects of assets/particles that the game plays.
-EFFECTS: tuple[str, ...] = (
-    "leaf1", "leaf2", "leaf3", "leaf4", "leaf5", "leaf6",
-    "aura", "bamboo", "claw", "leaf_attack", "nova", "raccoon", "slash",
-    "smoke_orange", "thunder",
-)
-LEAVES: tuple[str, ...] = EFFECTS[:6]
+# The effects the game plays, and how the shader draws each.
+EFFECTS: dict[str, Look] = {
+    "leaf1": Look(BURST, 120.0, 120.0, 0.0, 0.7,
+                  (0.47, 0.77, 0.38), (0.20, 0.50, 0.30)),
+    "leaf2": Look(BURST, 120.0, 120.0, 0.0, 0.75,
+                  (0.36, 0.69, 0.46), (0.16, 0.42, 0.33)),
+    "leaf3": Look(BURST, 132.0, 132.0, 0.0, 0.65,
+                  (0.60, 0.84, 0.30), (0.30, 0.57, 0.20)),
+    "aura": Look(RING, 170.0, 170.0, 10.0, 0.55,
+                 (0.78, 1.0, 0.66), (0.30, 0.70, 0.42)),
+    "heal": Look(SPARKLE, 120.0, 150.0, -30.0, 0.7,
+                 (0.80, 1.0, 0.72), (0.30, 0.68, 0.40)),
+    "flame": Look(FLAME, 84.0, 104.0, 14.0, 0.72,
+                  (1.0, 0.64, 0.20), (0.92, 0.30, 0.12)),
+    "leaf_attack": Look(STORM, 130.0, 130.0, 0.0, 0.45,
+                        (0.50, 0.80, 0.34), (0.22, 0.52, 0.26)),
+    "thunder": Look(BOLT, 110.0, 230.0, 70.0, 0.45,
+                    (1.0, 0.93, 0.45), (0.82, 0.56, 0.12)),
+    "slash": Look(SLASH, 140.0, 140.0, 0.0, 0.32,
+                  (1.0, 0.86, 0.62), (0.94, 0.48, 0.20)),
+    "claw": Look(CLAW, 140.0, 140.0, 0.0, 0.36,
+                 (1.0, 0.95, 0.90), (0.76, 0.20, 0.18)),
+    "bamboo": Look(PUFF, 130.0, 130.0, 10.0, 0.5,
+                   (0.70, 0.88, 0.46), (0.42, 0.68, 0.34)),
+    "nova": Look(NOVA, 160.0, 160.0, 10.0, 0.45,
+                 (0.90, 0.97, 1.0), (0.48, 0.70, 0.96)),
+    "smoke_orange": Look(PUFF, 130.0, 130.0, 10.0, 0.5,
+                         (0.99, 0.74, 0.44), (0.88, 0.50, 0.26)),
+    "raccoon": Look(PUFF, 320.0, 320.0, 60.0, 0.65,
+                    (0.88, 0.70, 0.50), (0.64, 0.45, 0.31)),
+}
+LEAVES: tuple[str, ...] = ("leaf1", "leaf2", "leaf3")

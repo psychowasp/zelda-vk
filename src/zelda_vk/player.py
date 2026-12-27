@@ -5,7 +5,7 @@ from random import uniform
 from typing import TYPE_CHECKING
 
 from .kiventx.actor import Actor
-from .kiventx.sprite import Rect
+from .kiventx.rect import Rect
 from .rigs import HeroRig
 from .settings import (
     ATTACK,

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .sprite import Rect
+from .rect import Rect
 
 if TYPE_CHECKING:
     from kivent_core.gameworld import GameWorld

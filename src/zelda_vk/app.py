@@ -159,7 +159,7 @@ class Game(Widget):
 class GameApp(App):
     def build(self) -> Game:
         Window.clearcolor = WATER_COLOR
-        Clock.schedule_interval(print, 0)
+        #Clock.schedule_interval(print, 0)
         return Builder.load_file(resource_find("app.kv"))
 
 

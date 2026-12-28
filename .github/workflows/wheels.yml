@@ -1,0 +1,274 @@
+# The wheels the game needs and PyPI does not have, built from their sources
+# and laid out as a package index on the gh-pages branch:
+#
+#     https://<owner>.github.io/<repository>/simple/
+#
+# Started by hand, when one of them has changed: Actions > Wheel index >
+# Run workflow, from the branch of the game the wheels are for. A run builds
+# all of them, and its index takes the place of the one before it. The
+# branch holds one commit, so the wheels of earlier runs do not pile up in
+# the repository.
+#
+# Kivy is built from kivy-patch (tools/build_kivy.py). The others are built
+# by cibuildwheel from their own repositories, at the branches the run is
+# given.
+name: Wheel index
+
+on:
+  workflow_dispatch:
+    inputs:
+      kivy_vulkan:
+        description: kivy-vulkan branch
+        default: init_commit
+      kivy_vk_skia:
+        description: kivy-vk-skia branch
+        default: init_commit
+      kivent:
+        description: KivEnt branch
+        default: cibuildwheel
+
+permissions:
+  contents: read
+
+# One at a time: two runs would write the same index.
+concurrency:
+  group: wheel-index
+  cancel-in-progress: false
+
+env:
+  # The cibuildwheel every build runs with.
+  CIBUILDWHEEL: cibuildwheel==4.4.0
+  # The Pythons wheels are built for.
+  CIBW_BUILD: cp313-* cp314-*
+
+jobs:
+  # Kivy with the patches of kivy-patch.
+  kivy:
+    name: Kivy (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: macos-26-intel
+          - arch: arm64
+            os: macos-26
+    env:
+      CIBW_ARCHS: ${{ matrix.arch }}
+      # As kivy-vulkan, which runs on macOS 11 and newer. An installer that
+      # is offered PyPI's Kivy as well then takes this one.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      - name: Build the wheels
+        run: uv run --with "$CIBUILDWHEEL" tools/build_kivy.py --output wheels
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kivy-${{ matrix.arch }}
+          path: wheels/*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  # kivy-vulkan, and kivy-vk-skia, which is built against it and against
+  # the Skia in its folder.
+  vulkan:
+    name: kivy-vulkan, kivy-vk-skia (${{ matrix.arch }})
+    needs: kivy
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: macos-26-intel
+          - arch: arm64
+            os: macos-26
+    env:
+      CIBW_ARCHS: ${{ matrix.arch }}
+      # Where a build finds the wheels built before it: Kivy, and
+      # kivy-vulkan for kivy-vk-skia.
+      KIVY_WHEELS: ${{ github.workspace }}/wheels
+      PIP_FIND_LINKS: ${{ github.workspace }}/wheels
+      # MoltenVK, shaderc and Skia: where they are built, and where
+      # kivy-vulkan and kivy-vk-skia are built against them.
+      KIVY_DEPS_ROOT: ${{ github.workspace }}/kivy-vulkan/kivy-dependencies
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: NucleantUI/kivy-vulkan
+          ref: ${{ inputs.kivy_vulkan }}
+          path: kivy-vulkan
+
+      - uses: actions/checkout@v7
+        with:
+          repository: NucleantUI/kivy-vk-skia
+          ref: ${{ inputs.kivy_vk_skia }}
+          path: kivy-vk-skia
+          submodules: true
+
+      - uses: astral-sh/setup-uv@v10
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: kivy-${{ matrix.arch }}
+          path: wheels
+
+      # MoltenVK, shaderc and Skia take hours to build, and are the same
+      # until the scripts that build them change. Skia's source stays with
+      # them: skia-python is compiled against it.
+      - uses: actions/cache@v6
+        id: dependencies
+        with:
+          path: |
+            kivy-vulkan/kivy-dependencies/dist
+            kivy-vulkan/kivy-dependencies/build/skia/src
+          key: kivy-dependencies-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('kivy-vulkan/tools/build_*_dependencies.py') }}
+
+      - name: Build MoltenVK, shaderc and Skia
+        if: steps.dependencies.outputs.cache-hit != 'true'
+        working-directory: kivy-vulkan
+        run: |
+          uv run --no-project tools/build_vulkan_dependencies.py --arch ${{ matrix.arch }} --clean
+          uv run --no-project tools/build_skia_dependencies.py --arch ${{ matrix.arch }}
+
+      - name: Build kivy-vulkan
+        working-directory: kivy-vulkan
+        run: uvx "$CIBUILDWHEEL" --output-dir ../wheels
+
+      - name: Build kivy-vk-skia
+        working-directory: kivy-vk-skia
+        run: uvx "$CIBUILDWHEEL" --output-dir ../wheels
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vulkan-${{ matrix.arch }}
+          path: |
+            wheels/kivy_vulkan-*.whl
+            wheels/kivy_vk_skia-*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  # KivEnt, and Cymunk, which KivEnt asks for and no index has.
+  kivent:
+    name: KivEnt (${{ matrix.arch }})
+    needs: kivy
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: macos-26-intel
+          - arch: arm64
+            os: macos-26
+    env:
+      CIBW_ARCHS: ${{ matrix.arch }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      KIVY_WHEELS: ${{ github.workspace }}/wheels
+      PIP_FIND_LINKS: ${{ github.workspace }}/wheels
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: NucleantUI/kivent
+          ref: ${{ inputs.kivent }}
+          path: kivent
+
+      - uses: actions/checkout@v7
+        with:
+          repository: kivy/cymunk
+          path: cymunk
+
+      - uses: astral-sh/setup-uv@v10
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: kivy-${{ matrix.arch }}
+          path: wheels
+
+      - name: Build Cymunk
+        working-directory: cymunk
+        run: uvx "$CIBUILDWHEEL" --output-dir ../wheels
+
+      - name: Build KivEnt
+        working-directory: kivent
+        run: uvx "$CIBUILDWHEEL" --output-dir ../wheels
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kivent-${{ matrix.arch }}
+          path: |
+            wheels/cymunk-*.whl
+            wheels/kivent-*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  # All of them in one environment, before any of them is published.
+  try:
+    name: Try (${{ matrix.arch }})
+    needs: [vulkan, kivent]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: macos-26-intel
+          - arch: arm64
+            os: macos-26
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*-${{ matrix.arch }}"
+          path: wheels
+          merge-multiple: true
+
+      - name: Install and import them
+        run: >-
+          uv run tools/try_wheels.py wheels
+          --import kivy_vulkan --import skia --import kivy_vk_skia.canvas
+
+  index:
+    name: Index
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: wheels
+          merge-multiple: true
+
+      - name: Lay out the index
+        run: uv run tools/wheel_index.py wheels site --title "${{ github.event.repository.name }}"
+
+      # A branch of one commit: this run's index in place of the last one.
+      - name: Publish it on gh-pages
+        working-directory: site
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet --initial-branch gh-pages
+          git add --all
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet --message "Wheels of run ${{ github.run_number }}"
+          git push --force "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" gh-pages

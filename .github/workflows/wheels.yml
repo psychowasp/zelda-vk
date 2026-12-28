@@ -123,7 +123,7 @@ jobs:
       # MoltenVK, shaderc and Skia take hours to build, and are the same
       # until the scripts that build them change. Skia's source stays with
       # them: skia-python is compiled against it.
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         id: dependencies
         with:
           path: |
@@ -137,6 +137,16 @@ jobs:
         run: |
           uv run --no-project tools/build_vulkan_dependencies.py --arch ${{ matrix.arch }} --clean
           uv run --no-project tools/build_skia_dependencies.py --arch ${{ matrix.arch }}
+
+      # Kept as soon as they are built: a wheel that fails after this does
+      # not cost the hours again.
+      - uses: actions/cache/save@v6
+        if: steps.dependencies.outputs.cache-hit != 'true'
+        with:
+          path: |
+            kivy-vulkan/kivy-dependencies/dist
+            kivy-vulkan/kivy-dependencies/build/skia/src
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
 
       - name: Build kivy-vulkan
         working-directory: kivy-vulkan

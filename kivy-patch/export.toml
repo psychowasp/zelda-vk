@@ -1,0 +1,23 @@
+# Made by `projectk export`: the patches named below, as the one patch they
+# come to for this Kivy.
+#
+# `patch` is a folder of patch files for PyPatcher, laid out as the source
+# of Kivy is. It patches a source of this Kivy before its wheels are built:
+#
+#     python -m py_patcher <this folder>/patch <source of Kivy> --in-place
+#
+# `cibuildwheel.toml` is there when the patches change how Kivy is built.
+# `pypatcher` is the PyPatcher this is made with, as pip is told to install it.
+
+kivy = "2.3.2"
+patches = [
+    "cython-lang",
+    "kivy-vulkan/external-providers",
+    "kivy-vulkan/image-save",
+    "mobile-support/wheels",
+]
+pypatcher = "py-patcher @ git+https://github.com/Py-Swift/PyPatcher@9a66f0fdfca3ad621aead5aab15e9b571a25ee9f"
+
+[source]
+kind = "version"
+value = "2.3.2"

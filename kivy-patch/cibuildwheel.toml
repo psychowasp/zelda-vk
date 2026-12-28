@@ -1,0 +1,22 @@
+# What the patches add to [tool.cibuildwheel] of a build of this Kivy. Where
+# a value has {cache} in it, that stands for a folder that stays from build
+# to build.
+
+[tool.cibuildwheel.ios]
+archs = "all"
+before-all = "python \"{package}/tools/build_mobile_dependencies.py\" ios"
+repair-wheel-command = "python \"{package}/tools/repair_mobile_wheel.py\" {wheel} {dest_dir}"
+
+[tool.cibuildwheel.ios.environment]
+KIVY_DEPS_ROOT = "{cache}/ios-kivy-dependencies"
+KIVY_SPLIT_EXAMPLES = "1"
+
+[tool.cibuildwheel.android]
+archs = "all"
+before-all = "python \"{package}/tools/build_mobile_dependencies.py\" android"
+repair-wheel-command = "python \"{package}/tools/repair_mobile_wheel.py\" {wheel} {dest_dir}"
+
+[tool.cibuildwheel.android.environment]
+KIVY_DEPS_ROOT = "{cache}/android-kivy-dependencies"
+KIVY_SPLIT_EXAMPLES = "1"
+KIVY_CROSS_PLATFORM = "android"

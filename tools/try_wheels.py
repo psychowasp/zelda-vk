@@ -9,7 +9,9 @@
 #     uv run tools/try_wheels.py wheels --import kivy_vulkan --import skia
 #
 # The folder goes before PyPI: a project it has is taken from it. What its
-# wheels need and it does not have comes from PyPI.
+# wheels need and it does not have comes from PyPI. Wheels for another
+# machine than this one (arm64 on an Intel Mac) are left where they are:
+# they do not run here.
 #
 # The environments are under ``build/try``, made again at every run.
 #

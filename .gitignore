@@ -238,6 +238,9 @@ project_dist/
 # Android
 google-services.json
 
+# The patches of Kivy, written by `projectk export`.
+/kivy-patch
+
 # Wheels: the link to the folder they are collected in, and any beside it.
 wheelhouse
 *.whl

@@ -9,14 +9,18 @@
 # branch holds one commit, so the wheels of earlier runs do not pile up in
 # the repository.
 #
-# Kivy is built from kivy-patch (tools/build_kivy.py). The others are built
-# by cibuildwheel from their own repositories, at the branches the run is
-# given.
+# Kivy is a release with patches of ProjectK: `projectk export` writes them
+# into kivy-patch, and tools/build_kivy.py builds the wheels from that. The
+# others are built by cibuildwheel from their own repositories. Each
+# repository is taken at the branch the run is given.
 name: Wheel index
 
 on:
   workflow_dispatch:
     inputs:
+      projectk:
+        description: ProjectK branch
+        default: init_commit
       kivy_vulkan:
         description: kivy-vulkan branch
         default: init_commit
@@ -42,7 +46,7 @@ env:
   CIBW_BUILD: cp313-* cp314-*
 
 jobs:
-  # Kivy with the patches of kivy-patch.
+  # Kivy with the patches ProjectK exports for it.
   kivy:
     name: Kivy (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
@@ -63,7 +67,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/checkout@v7
+        with:
+          repository: kivy-school/ProjectK
+          ref: ${{ inputs.projectk }}
+          path: projectk
+
       - uses: astral-sh/setup-uv@v10
+
+      # The release of Kivy and the patches it gets. kivy-vulkan is a group:
+      # all that is in it.
+      - name: Export the patches
+        run: >
+          uv run --project projectk projectk export 2.3.2
+          --patch cython-lang --patch kivy-vulkan --to kivy-patch
 
       - name: Build the wheels
         run: uv run --with "$CIBUILDWHEEL" tools/build_kivy.py --output wheels

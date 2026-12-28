@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from math import sin, tau
 from random import uniform
 from typing import TYPE_CHECKING
 
-from .kiventx.sprite import Actor, Rect, Sprite
+from .kiventx.actor import Actor
+from .kiventx.rect import Rect
+from .rigs import HeroRig
 from .settings import (
     ATTACK,
     ATTACK_TIME,
@@ -11,7 +14,6 @@ from .settings import (
     CAST_TIME,
     ENERGY,
     ENERGY_GAIN,
-    FACINGS,
     FLAMES,
     HEALTH,
     HURT_TIME,
@@ -20,6 +22,7 @@ from .settings import (
     SPEED,
     SPELLS,
     STATS,
+    STRIDES,
     TILE_SIZE,
     UPGRADE_COST,
     UPGRADE_GAIN,
@@ -30,42 +33,26 @@ if TYPE_CHECKING:
     from .kiventx.input import Controls
     from .level import Level
 
-# The names of the animations and of the weapons' models, made once.
-WALK: dict[str, str] = {facing: f"player_{facing}" for facing in FACINGS}
-IDLE: dict[str, str] = {facing: f"player_{facing}_idle" for facing in FACINGS}
-STRIKE: dict[str, str] = {
-    facing: f"player_{facing}_attack" for facing in FACINGS}
-WEAPON_MODELS: dict[str, dict[str, str]] = {
-    weapon.name: {
-        facing: f"weapon_{weapon.name}_{facing}" for facing in FACINGS}
-    for weapon in WEAPONS
-}
 # Which way each facing looks.
 AHEAD: dict[str, tuple[int, int]] = {
     "down": (0, -1), "up": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
 class Player(Actor):
-    __slots__ = ("busy", "controls", "costs", "energy", "exp", "facing",
-                 "health", "hurt_time", "level", "spell", "stats", "striking",
-                 "visible", "weapon", "weapon_box", "weapon_sprite")
+    __slots__ = ("acting", "busy", "controls", "costs", "energy", "exp",
+                 "facing", "health", "hero", "hurt_time", "level", "spell",
+                 "stats", "striking", "walk", "weapon", "weapon_box")
 
     def __init__(self, level: Level, x: float, y: float) -> None:
-        # Made first, so that it is drawn under the player.
-        self.weapon_sprite: Sprite = Sprite(
-            level.gameworld, x, y, level.world.name,
-            WEAPON_MODELS[WEAPONS[0].name]["down"], "player", visible=False)
-        animation = IDLE["down"]
+        self.hero: HeroRig = HeroRig(level.hero_art)
         super().__init__(
-            level.gameworld, x, y, level.world.name,
-            level.world.first_frames[animation], (TILE_SIZE, TILE_SIZE),
-            PLAYER_BODY, "player", "anim_player", animation)
+            level.gameworld, level.stage, x, y, self.hero,
+            (TILE_SIZE, TILE_SIZE), PLAYER_BODY)
         self.level: Level = level
         self.controls: Controls = level.controls
         # Where the weapon is while it strikes.
         self.weapon_box: Rect = Rect(0.0, 0.0, 0.0, 0.0)
         self.facing: str = "down"
-        self.visible: bool = True
         self.reset()
 
     def reset(self) -> None:
@@ -76,21 +63,38 @@ class Player(Actor):
         self.exp: int = 0
         self.weapon: int = 0
         self.spell: int = 0
-        # Seconds left of an attack or of a spell, and of blinking after a
-        # hit.
+        # Seconds left of an attack or of a spell, how long its move takes,
+        # and seconds left of flashing after a hit.
         self.busy: float = 0.0
+        self.acting: float = 0.0
         self.hurt_time: float = 0.0
         self.striking: bool = False
+        # Where the walk is in its two steps, 0 to 1.
+        self.walk: float = 0.0
         self.facing = "down"
-        self.weapon_sprite.hide()
-        self._show(True)
-        self.animate(IDLE["down"], restart=True)
+        self.show()
+
+    def show(self) -> None:
+        # What the player is doing now, to the rig.
+        strike = -1.0
+        weapon = self.weapon
+        if self.busy > 0.0:
+            # The move is done before the wait after it is over.
+            strike = min((self.acting - self.busy) / ATTACK_TIME, 1.0)
+            if not self.striking:
+                weapon = -1
+        self.hero.pose(
+            self.facing, sin(self.walk * tau), strike, weapon,
+            self.hurt_time > 0.0
+            and int(self.hurt_time / BLINK_TIME) % 2 == 1)
 
     def update(self, dt: float) -> None:
+        self.act(dt)
+        self.show()
+
+    def act(self, dt: float) -> None:
         if self.hurt_time > 0.0:
             self.hurt_time -= dt
-            self._show(self.hurt_time <= 0.0
-                       or int(self.hurt_time / BLINK_TIME) % 2 == 0)
         peak = self.stats[ENERGY]
         if self.energy < peak:
             self.energy = min(
@@ -102,7 +106,6 @@ class Player(Actor):
             if self.busy > 0.0:
                 return
             self.striking = False
-            self.weapon_sprite.hide()
 
         controls = self.controls
         if controls.attack:
@@ -119,40 +122,29 @@ class Player(Actor):
             if dx and dy:
                 distance *= 0.7071
             self.step(dx * distance, dy * distance, self.level.grid)
-            self.animate(WALK[self.facing])
+            self.walk = (self.walk + STRIDES * dt) % 1.0
         else:
-            self.animate(IDLE[self.facing])
+            self.walk = 0.0
 
     def strike(self) -> None:
+        # The weapon hits what is in a box ahead of the player, from the
+        # middle of the tile he stands on.
         weapon = WEAPONS[self.weapon]
-        facing = self.facing
-        model = WEAPON_MODELS[weapon.name][facing]
-        region = self.level.world.regions[model]
-        half = TILE_SIZE / 2
-        if facing == "right":
-            x = self.x + half + region.width / 2
-            y = self.y - 16.0
-        elif facing == "left":
-            x = self.x - half - region.width / 2
-            y = self.y - 16.0
-        elif facing == "up":
-            x = self.x - 10.0
-            y = self.y + half + region.height / 2
-        else:
-            x = self.x - 10.0
-            y = self.y - half - region.height / 2
-        sprite = self.weapon_sprite
-        sprite.render.model = model
-        sprite.move_to(x, y)
-        sprite.show()
+        ahead_x, ahead_y = AHEAD[self.facing]
         box = self.weapon_box
-        box.x = x - region.width / 2
-        box.y = y - region.height / 2
-        box.width = region.width
-        box.height = region.height
-        self.busy = ATTACK_TIME + weapon.cooldown
+        if ahead_x:
+            box.width = weapon.reach + 8.0
+            box.height = weapon.breadth
+            box.x = self.x + 8.0 if ahead_x > 0 else self.x - 8.0 - box.width
+            box.y = self.y - 6.0 - box.height / 2
+        else:
+            box.width = weapon.breadth
+            box.height = weapon.reach + 8.0
+            box.x = self.x - box.width / 2
+            box.y = self.y + 4.0 if ahead_y > 0 else self.y - 12.0 - box.height
+        self.busy = self.acting = ATTACK_TIME + weapon.cooldown
         self.striking = True
-        self.animate(STRIKE[facing], restart=True)
+        self.walk = 0.0
 
     @property
     def damage(self) -> float:
@@ -183,8 +175,8 @@ class Player(Actor):
                     self.stats[MAGIC] + spell.strength)
         self.energy -= spell.cost
         level.hud.energy = self.energy
-        self.busy = CAST_TIME
-        self.animate(STRIKE[self.facing], restart=True)
+        self.busy = self.acting = CAST_TIME
+        self.walk = 0.0
 
     def next_weapon(self) -> None:
         if self.busy <= 0.0:
@@ -205,8 +197,9 @@ class Player(Actor):
         level.hud.health = self.health
         level.effects.play(effect, self.x, self.y)
         if self.health <= 0.0:
-            # Not stopped in the dark half of a blink.
-            self._show(True)
+            # Not stopped in the white half of a flash.
+            self.hurt_time = 0.0
+            self.show()
             level.game.game_over()
 
     def gain(self, exp: int) -> None:
@@ -227,8 +220,3 @@ class Player(Actor):
         hud.max_health = self.stats[HEALTH]
         hud.max_energy = self.stats[ENERGY]
         return True
-
-    def _show(self, visible: bool) -> None:
-        if visible != self.visible:
-            self.visible = visible
-            self.render.render = visible

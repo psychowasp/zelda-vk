@@ -3,36 +3,31 @@ from __future__ import annotations
 from random import choice
 from typing import TYPE_CHECKING
 
-from kivent_core.managers.resource_managers import texture_manager
-from kivy.resources import resource_find
-
-from .kiventx.atlas import MODEL_FORMAT, Atlas
-from .kiventx.effects import Effects
+from .art.hero import HeroArt
+from .art.monsters import KINDS
+from .art.props import grass, objects
+from .art.terrain import Terrain
+from .art.weapons import WeaponArt
 from .kiventx.grid import Grid
-from .kiventx.sprite import Rect
+from .kiventx.rect import Rect
 from .kiventx.tile import Tile
 from .kiventx.util import import_csv_layout
 from .monster import Monster
-from .player import WEAPON_MODELS, Player
+from .player import Player
+from .rigs import PropPicture
 from .settings import (
-    EFFECT_FRAME_TIME,
     EFFECTS,
     EMPTY,
-    FACINGS,
     FLAMES,
-    FRAME_TIME,
     GRASS_BODY,
-    GRASS_IDS,
     HEALTH,
     ENERGY,
     LEAF_RISE,
     LEAVES,
     MONSTER_IDS,
-    MONSTER_STATES,
     MONSTERS,
     OBJECT_BODY,
     PLAYER_ID,
-    PROP_SPLIT,
     SPELLS,
     TILE_SIZE,
     WEAPONS,
@@ -41,10 +36,13 @@ from .settings import (
 if TYPE_CHECKING:
     from kivent_core.gameworld import GameWorld
     from kivent_core.systems.gameview import GameView
-    from kivent_core.systems.renderers import RenderComponent
 
     from .app import Game
+    from .art.monsters import MonsterArt
+    from .kiventx.effects import Effects
+    from .kiventx.ground import Ground
     from .kiventx.input import Controls
+    from .kiventx.stage import Stage
     from .settings import Body
     from .ui import Hud
 
@@ -66,13 +64,14 @@ class Level:
         self.hud: Hud = game.hud
         self.controls: Controls = game.controls
         self.camera: GameView = self.gameworld.system_manager["camera"]
-        # Everything that stands on the map, and the effects.
-        self.world: Atlas = Atlas(self.gameworld, "world")
-        self.sparks: Atlas = Atlas(self.gameworld, "sparks")
+        # The ground, everything that stands on it, and the effects.
+        self.ground: Ground = self.gameworld.system_manager["ground"]
+        self.stage: Stage = self.gameworld.system_manager["stage"]
+        self.effects: Effects = self.gameworld.system_manager["effects"]
+        self.effects.load(EFFECTS)
         self.monsters: list[Monster] = []
         self.cut_grass: list[Tile] = []
         self.flames: list[Flame] = [Flame() for _ in range(4 * FLAMES)]
-        self._split: set[str] = set()
         self._view: list[float] = [0.0, 0.0, 0.0, 0.0]
 
         self.blocks: list[list[str]] = import_csv_layout(
@@ -83,6 +82,9 @@ class Level:
             "assets/map/map_Objects.csv")
         self.entities: list[list[str]] = import_csv_layout(
             "assets/map/map_Entities.csv")
+        # The ground, of each half of a tile.
+        self.terrain: list[list[str]] = import_csv_layout(
+            "assets/map/map_Terrain.csv")
         self.rows: int = len(self.blocks)
         self.columns: int = len(self.blocks[0])
         self.width: float = self.columns * TILE_SIZE
@@ -91,59 +93,31 @@ class Level:
 
         self.load_graphics()
         self.create_map()
-        self.effects: Effects = Effects(
-            self.gameworld, self.sparks, "effects", "anim_effects", 48)
+        self.stage.sheet.lay_out()
         self.show_stats()
 
     def load_graphics(self) -> None:
-        texture_manager.load_image(
-            resource_find("assets/graphics/tilemap/ground.png"))
-        self.gameworld.model_manager.load_textured_rectangle(
-            MODEL_FORMAT, self.width, self.height, "ground", "ground")
+        self.ground.show(Terrain(self.terrain, TILE_SIZE / 2))
 
-        world = self.world
-        for facing in FACINGS:
-            for name in (facing, f"{facing}_idle", f"{facing}_attack"):
-                world.add_frames(
-                    f"player_{name}", f"assets/player/{name}", FRAME_TIME)
-        for name in MONSTERS:
-            for state in MONSTER_STATES:
-                world.add_frames(
-                    f"{name}_{state}", f"assets/monsters/{name}/{state}",
-                    FRAME_TIME)
-        for weapon in WEAPONS:
-            for facing in FACINGS:
-                world.add(
-                    WEAPON_MODELS[weapon.name][facing],
-                    f"assets/weapons/{weapon.name}/{facing}.png")
-        for key in GRASS_IDS.values():
-            world.add(key, f"assets/grass/{key}.png")
-        for row in self.objects:
-            for number in row:
-                if number != EMPTY:
-                    world.add(
-                        f"object_{number}", f"assets/objects/{number:0>2}.png")
-        world.build()
-
-        sparks = self.sparks
-        for name in EFFECTS:
-            sparks.add_frames(
-                name, f"assets/particles/{name}", EFFECT_FRAME_TIME)
-        sparks.add_frames(
-            "flame", "assets/particles/flame/frames", EFFECT_FRAME_TIME)
-        sparks.add_frames(
-            "heal", "assets/particles/heal/frames", EFFECT_FRAME_TIME)
-        sparks.build()
+        # What Skia draws is made once: the shapes and the colours of each
+        # thing, which every picture of it is drawn with.
+        self.hero_art: HeroArt = HeroArt(
+            tuple(WeaponArt(weapon.name) for weapon in WEAPONS))
+        self.monster_art: dict[str, MonsterArt] = {
+            name: KINDS[name]() for name in MONSTERS}
+        # One picture of each kind of thing that stands on the map, by its
+        # number in the layer of the map it is in.
+        sheet = self.stage.sheet
+        self.grass_pictures: dict[str, PropPicture] = {
+            number: PropPicture(art) for number, art in grass().items()}
+        self.object_pictures: dict[str, PropPicture] = {
+            number: PropPicture(art) for number, art in objects().items()}
+        for picture in self.grass_pictures.values():
+            sheet.add(picture)
+        for picture in self.object_pictures.values():
+            sheet.add(picture)
 
     def create_map(self) -> None:
-        gameworld = self.gameworld
-        gameworld.init_entity(
-            {
-                "position": (self.width / 2, self.height / 2),
-                "floor": {"texture": "ground", "model_key": "ground"},
-            },
-            ["position", "floor"],
-        )
         half = TILE_SIZE / 2
         start = (half, half)
         # From the top row down: what stands further down is made later,
@@ -156,11 +130,13 @@ class Level:
                     self.grid.add(Tile(x, y, TILE_SIZE, TILE_SIZE, "edge"))
                 number = self.grass[row][column]
                 if number != EMPTY:
-                    self.add_prop(GRASS_IDS[number], x, y, "grass", GRASS_BODY)
+                    self.add_prop(
+                        self.grass_pictures[number], x, y, "grass", GRASS_BODY)
                 number = self.objects[row][column]
                 if number != EMPTY:
                     self.add_prop(
-                        f"object_{number}", x, y, "object", OBJECT_BODY)
+                        self.object_pictures[number], x, y, "object",
+                        OBJECT_BODY)
                 number = self.entities[row][column]
                 if number == PLAYER_ID:
                     start = (x + half, y + half)
@@ -171,40 +147,27 @@ class Level:
         self.start: tuple[float, float] = start
         self.player: Player = Player(self, *start)
 
-    def add_prop(self, key: str, x: float, y: float, kind: str,
+    def add_prop(self, picture: PropPicture, x: float, y: float, kind: str,
                  body: Body) -> Tile:
-        # Something that stands on the map, its bottom left corner at x, y.
-        # It is two entities: the foot of it is drawn under whoever walks
-        # by, the rest of it over them.
-        region = self.world.regions[key]
+        # Something that stands on the map, the bottom left corner of its
+        # ground at x, y: an entity where the middle of that ground is,
+        # which the stage shows. It stands where its solid part begins:
+        # whoever is in front of that is drawn over it, whoever is behind
+        # it under it.
+        width = picture.art.WIDTH
         inset, bottom, tall = body
-        low = int(bottom + PROP_SPLIT)
-        high = region.height - low
-        if key not in self._split:
-            self.world.add_model(f"{key}_high", key, 0, high)
-            self.world.add_model(f"{key}_low", key, high, low)
-            self._split.add(key)
-        center = x + region.width / 2
-        tile = Tile(
-            x + inset, y + bottom, region.width - 2 * inset, tall, kind,
-            (
-                self._part("under", f"{key}_low", center, y + low / 2),
-                self._part("over", f"{key}_high", center, y + low + high / 2),
-            ),
-        )
-        self.grid.add(tile)
-        return tile
-
-    def _part(self, layer: str, model: str, x: float,
-              y: float) -> RenderComponent:
         entity = self.gameworld.init_entity(
             {
-                "position": (x, y),
-                layer: {"texture": self.world.name, "model_key": model},
+                "position": (x + width / 2, y),
+                "stage": {"picture": picture, "drop": -bottom},
             },
-            ["position", layer],
+            ["position", "stage"],
         )
-        return getattr(self.gameworld.entities[entity], layer)
+        tile = Tile(
+            x + inset, y + bottom, width - 2 * inset, tall, kind,
+            self.gameworld.entities[entity].stage)
+        self.grid.add(tile)
+        return tile
 
     def update(self, dt: float) -> None:
         player = self.player
@@ -218,7 +181,7 @@ class Level:
         for monster in self.monsters:
             if monster.alive:
                 monster.update(dt)
-        self.effects.update(dt)
+        self.effects.advance(dt)
         self.follow()
 
     def hit(self, box: Rect, damage: float) -> None:
@@ -254,8 +217,12 @@ class Level:
         scale = camera.camera_scale
         width = camera.width * scale
         height = camera.height * scale
-        left = _within(self.player.x - width / 2, self.width - width)
-        bottom = _within(self.player.y - height / 2, self.height - height)
+        # On whole pixels: what stands on the map is drawn on them, and
+        # would shift against the ground otherwise.
+        left = round(_within(
+            self.player.x - width / 2, self.width - width) / scale) * scale
+        bottom = round(_within(
+            self.player.y - height / 2, self.height - height) / scale) * scale
         view = self._view
         if (left != view[0] or bottom != view[1] or width != view[2]
                 or height != view[3]):

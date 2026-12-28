@@ -1,27 +1,11 @@
 #:import kivent_core kivent_core
-#:import resource_find kivy.resources.resource_find
 #:import NoTransition kivy.uix.screenmanager.NoTransition
 #:import settings zelda_vk.settings
 
-#:set FONT resource_find('assets/font/joystix.ttf')
 #:set DARK (.13, .13, .13, 1)
 #:set EDGE (.07, .07, .07, 1)
 #:set LIGHT (.93, .93, .93, 1)
 #:set GOLD (1, .84, 0, 1)
-
-# A renderer of the game. Each draws one layer: see LAYERS in app.py.
-<Layer@Renderer>:
-    zones: ['general']
-    updateable: True
-    max_batches: 2
-    size_of_batches: 4
-    size_of_component_block: 128
-    shader_source: resource_find('assets/glsl/positionshader.glsl')
-
-<Animator@FrameAnimationSystem>:
-    zones: ['general']
-    updateable: True
-    size_of_component_block: 128
 
 <Bar@Widget>:
     value: 0.
@@ -45,8 +29,7 @@
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1.5)
 
-<Slot@RelativeLayout>:
-    source: ''
+<Slot>:
     size_hint: None, None
     size: dp(72), dp(72)
     canvas.before:
@@ -59,12 +42,6 @@
         Line:
             rectangle: 0, 0, self.width, self.height
             width: dp(1.5)
-    Image:
-        source: root.source
-        color: (1, 1, 1, 1) if self.texture else (0, 0, 0, 0)
-        fit_mode: 'contain'
-        size_hint: .7, .7
-        pos_hint: {'center_x': .5, 'center_y': .5}
 
 <Hud>:
     Bar:
@@ -82,14 +59,14 @@
         x: dp(10)
         top: root.top - dp(34)
     Slot:
-        source: root.weapon_icon
+        icon: root.weapon_icon
         pos: dp(10), dp(10)
     Slot:
-        source: root.spell_icon
+        icon: root.spell_icon
         pos: dp(90), dp(10)
     Label:
         text: str(int(root.exp))
-        font_name: FONT
+        bold: True
         font_size: dp(18)
         color: LIGHT
         size_hint: None, None
@@ -125,7 +102,7 @@
             width: dp(2)
     Label:
         text: root.title
-        font_name: FONT
+        bold: True
         font_size: dp(14)
         color: DARK if root.selected else LIGHT
         size_hint_y: None
@@ -144,7 +121,7 @@
                 size: dp(28), dp(8)
     Label:
         text: str(int(root.cost)) if root.value < root.maximum else 'max'
-        font_name: FONT
+        bold: True
         font_size: dp(14)
         color: DARK if root.selected else LIGHT
         size_hint_y: None
@@ -177,54 +154,18 @@ Game:
             gameworld: gameworld
             updateable: True
             do_components: False
-        Layer:
-            system_id: 'floor'
+        Ground:
+            system_id: 'ground'
             gameworld: gameworld
-            system_names: ['floor', 'position']
-            size_of_batches: 1
-        Layer:
-            system_id: 'under'
+            updateable: True
+        Stage:
+            system_id: 'stage'
             gameworld: gameworld
-            system_names: ['under', 'position']
-            size_of_batches: 32
-        Layer:
-            system_id: 'monsters_back'
-            gameworld: gameworld
-            system_names: ['monsters_back', 'position']
-        Layer:
-            system_id: 'player'
-            gameworld: gameworld
-            system_names: ['player', 'position']
-            size_of_batches: 1
-        Layer:
-            system_id: 'monsters_front'
-            gameworld: gameworld
-            system_names: ['monsters_front', 'position']
-        Layer:
-            system_id: 'over'
-            gameworld: gameworld
-            system_names: ['over', 'position']
-            size_of_batches: 32
-        Layer:
+            updateable: True
+        Effects:
             system_id: 'effects'
             gameworld: gameworld
-            system_names: ['effects', 'position']
-        Animator:
-            system_id: 'anim_back'
-            gameworld: gameworld
-            system_names: ['anim_back', 'monsters_back']
-        Animator:
-            system_id: 'anim_player'
-            gameworld: gameworld
-            system_names: ['anim_player', 'player']
-        Animator:
-            system_id: 'anim_front'
-            gameworld: gameworld
-            system_names: ['anim_front', 'monsters_front']
-        Animator:
-            system_id: 'anim_effects'
-            gameworld: gameworld
-            system_names: ['anim_effects', 'effects']
+            updateable: True
         GameView:
             system_id: 'camera'
             gameworld: gameworld
@@ -257,7 +198,7 @@ Game:
                 Label:
                     pos: panel.pos
                     size: panel.size
-                    font_name: FONT
+                    bold: True
                     font_size: dp(14)
                     halign: 'right'
                     text_size: self.size
@@ -268,7 +209,7 @@ Game:
                 opacity: 1 if root.overlay == 'menu' else 0
             Label:
                 text: 'game over'
-                font_name: FONT
+                bold: True
                 font_size: dp(40)
                 color: LIGHT
                 opacity: 1 if root.overlay == 'over' else 0
